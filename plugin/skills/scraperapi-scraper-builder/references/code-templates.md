@@ -215,7 +215,7 @@ def main():
         urls = [line.strip() for line in f if line.strip()]
 
     # Normal-site costs; Amazon/Walmart/eBay, Google and bot-protected sites cost more.
-    # shortcut: table-based estimate undercounts those sites; use /account/urlcost on one URL there.
+    # shortcut: table-based estimate undercounts those sites; use /account/urlcost (free) with the same params on one URL there.
     if args.premium:
         cost_per = 25 if args.render else 10
     else:

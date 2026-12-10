@@ -267,7 +267,7 @@ Those are the costs on a normal site. Some sites cost more per request, before a
 You're charged for `200` and `404` responses, and for requests you cancel before ScraperAPI's 70s
 of retries finish. Each response's `sa-credit-cost` header shows what it cost; preview a cost
 without spending credits with `GET https://api.scraperapi.com/account/urlcost?api_key=...&url=...`
-(it accepts the same parameters). Source: https://docs.scraperapi.com/getting-started/quick-start/credits-and-requests-costs
+(pass the request's own parameters; they change the price). Source: https://docs.scraperapi.com/getting-started/quick-start/credits-and-requests-costs
 
 Print a cost estimate before executing: `# Estimated: 50 pages × 10 credits = ~500 credits`. On sites that cost more than 1 credit, base the estimate on the probe's `sa-credit-cost` header (or `/account/urlcost`) rather than the table, since the table alone undercounts there.
 

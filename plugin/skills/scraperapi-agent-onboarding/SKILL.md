@@ -37,14 +37,31 @@ All paths require a ScraperAPI key. If you don't have one:
 2. Copy your key from https://dashboard.scraperapi.com/
 3. Use it in place of `YOUR_API_KEY` in the examples below. Never commit a real key to source control.
 
-Verify the key works before doing real work:
+Verify the key before doing real work. The account check costs no credits:
 
 ```bash
-curl "https://api.scraperapi.com/?api_key=YOUR_API_KEY&url=https://httpbin.org/ip"
+curl "https://api.scraperapi.com/account?api_key=YOUR_API_KEY"
 ```
 
-A JSON response with an `origin` IP confirms the key is valid. A `401` means the key is wrong or
-inactive — do not retry with the same key, surface the error.
+- `200` with JSON: the key is valid. Tell the user their `planName` and `creditsLeft`.
+- `200` with a `message` starting "You have exhausted the API Credits": the key is valid but the
+  account has no credits, and scrape requests will return `403`. Stop and tell the user to upgrade
+  or enable overages at https://dashboard.scraperapi.com/billing. (A `message` starting "You are
+  approaching your credit limit" is only a warning: continue, and tell the user.)
+- `401`: the key is wrong or missing. Do not retry with the same key or guess at others, because
+  unrecognised keys get temporarily blocked. Ask the user for the key.
+
+Before an expensive request (JS rendering, premium proxies, protected sites), check what it will
+cost. This is also free and does not fetch the target. Pass the same parameters the real request
+will use, because they change the price, and URL-encode the target:
+
+```bash
+curl "https://api.scraperapi.com/account/urlcost?api_key=YOUR_API_KEY&url=https%3A%2F%2Fexample.com%2F&render=true"
+# {"credits":10}
+```
+
+It returns a price only, so compare `credits` with `creditsLeft` yourself. Then run one low-credit
+test request before building further.
 
 ---
 
@@ -224,7 +241,7 @@ targets), see the [API reference](https://docs.scraperapi.com/making-requests/cu
 | Code | Meaning | Action |
 |------|---------|--------|
 | `200` | Success | Return / parse the body |
-| `401` | Invalid API key | Surface error — do not retry |
+| `401` | Invalid or missing API key | Do not retry with the same key; ask the user for it |
 | `403` | Credits exhausted for this billing cycle | Do not retry; upgrade or enable overages at https://dashboard.scraperapi.com/billing |
 | `429` | Concurrent limit hit | Back off; switch to async for batch work |
 | `500` | Failed after ScraperAPI retried for 70s (not charged) | Retry with backoff; on protected sites add `premium=true`, then `ultra_premium=true`, or try another `country_code` |
