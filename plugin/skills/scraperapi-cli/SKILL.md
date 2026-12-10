@@ -199,7 +199,7 @@ In JSON mode, `sapi scrape` wraps the response as `{"body": "<string>", "statusC
 ## `sapi account` — usage and credits
 
 ```bash
-sapi account --json                 # includes creditsLeft, requestCount, requestLimit, concurrencyLimit
+sapi account --json                 # includes planName, creditsLeft, requestCount, requestLimit, concurrencyLimit
 sapi account --json | jq .creditsLeft
 ```
 
