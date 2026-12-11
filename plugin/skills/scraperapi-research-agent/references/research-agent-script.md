@@ -7,7 +7,7 @@ Before running it, replace the two placeholder keys at the top of the script (`Y
 """
 ScraperAPI Research Agent
 
-Autonomous web research: ScraperAPI discovers and scrapes sources,
+Autonomous web research: ScraperAPI finds and fetches sources,
 Anthropic Files API ingests them as cited document artifacts,
 Claude synthesizes a structured report with inline citations.
 
@@ -95,7 +95,7 @@ def search_web(query: str, num_results: int = 10, country: str = "us") -> list[d
 
 
 # ---------------------------------------------------------------------------
-# Phase 3: Fetch — scrape pages as markdown via ScraperAPI
+# Phase 3: Fetch — get pages as markdown via ScraperAPI
 # ---------------------------------------------------------------------------
 
 SKIP_EXTENSIONS = (".pdf", ".docx", ".xlsx", ".zip", ".png", ".jpg", ".mp4")
@@ -108,7 +108,7 @@ def _should_skip(url: str) -> bool:
         or any(domain in url_lower for domain in SKIP_DOMAINS)
     )
 
-def scrape_page(url: str, country: str = "us") -> Optional[str]:
+def fetch_page(url: str, country: str = "us") -> Optional[str]:
     """Fetch a page as markdown via ScraperAPI. Returns None on failure."""
     if _should_skip(url):
         return None
@@ -126,7 +126,7 @@ def scrape_page(url: str, country: str = "us") -> Optional[str]:
         if resp.status_code != 200:
             return None
         content = resp.text.strip()
-        # Discard pages that returned very little (blocked, error pages, etc.)
+        # Discard pages that returned very little (empty or error pages)
         if len(content) < 200:
             return None
         # Trim very large pages to stay within token budget
@@ -162,7 +162,7 @@ def upload_artifact(
     content: str,
     filename: str,
 ) -> Optional[str]:
-    """Upload scraped content as a text artifact. Returns file_id or None."""
+    """Upload fetched content as a text artifact. Returns file_id or None."""
     try:
         uploaded = client.files.upload(
             file=(filename, content.encode("utf-8", errors="replace"), "text/plain"),
@@ -270,7 +270,7 @@ def main() -> None:
     )
     parser.add_argument("--question", required=True, help="Research question")
     parser.add_argument("--max-sources", type=int, default=5, metavar="N",
-                        help="Max pages to scrape (default: 5)")
+                        help="Max pages to fetch (default: 5)")
     parser.add_argument("--output", metavar="FILE",
                         help="Write report to file (default: stdout)")
     parser.add_argument("--country", default="us",
@@ -297,7 +297,7 @@ def main() -> None:
     print(f"  Queries: {queries}\n")
 
     # Phase 2 & 3: Discover + Fetch
-    print("[2/6] Searching and scraping sources...")
+    print("[2/6] Searching and fetching sources...")
     all_results: list[dict] = []
     for query in queries:
         results = search_web(query, num_results=10, country=args.country)
@@ -314,8 +314,8 @@ def main() -> None:
         if len(sources) >= args.max_sources:
             break
         url = candidate["url"]
-        print(f"  Scraping: {url}")
-        content = scrape_page(url, country=args.country)
+        print(f"  Fetching: {url}")
+        content = fetch_page(url, country=args.country)
         if content:
             sources.append({
                 "url": url,
@@ -324,9 +324,9 @@ def main() -> None:
                 "file_id": None,
             })
 
-    print(f"\n[4/6] Scraped {len(sources)} usable source(s).")
+    print(f"\n[4/6] Fetched {len(sources)} usable source(s).")
     if not sources:
-        print("No sources could be scraped. Try a different question or check your API key.")
+        print("No sources could be fetched. Try a different question or check your API key.")
         sys.exit(1)
 
     # Phase 5: Upload artifacts
