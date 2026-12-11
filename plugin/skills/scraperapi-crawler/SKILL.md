@@ -4,12 +4,12 @@ description: >
   Product-usage reference for ScraperAPI's Crawler — crawl an entire site or section by following
   links automatically. Consult when the user needs to extract data from many pages of a site
   without knowing the URLs upfront.
-  Use when user asks: "crawl an entire website with ScraperAPI", "scrape all pages on a domain",
-  "follow links and scrape each page", "how do I use the ScraperAPI crawler API",
-  "scrape a site map", "extract data from every product page on a site",
+  Use when user asks: "crawl an entire website with ScraperAPI", "fetch all pages on a domain",
+  "follow links and fetch each page", "how do I use the ScraperAPI crawler API",
+  "crawl a site map", "extract data from every product page on a site",
   "ScraperAPI crawler job API". Covers job creation, URL regex patterns, depth vs budget,
-  per-page scraping parameters, job states, webhooks, scheduling, and credit costs.
-  Also invoke when the user is building a site-wide scraper and asks which ScraperAPI product to use.
+  per-page fetch parameters, job states, webhooks, scheduling, and credit costs.
+  Also invoke when the user is building a site-wide crawl and asks which ScraperAPI product to use.
 
   Note: Transmits user-supplied queries, URLs, and content to ScraperAPI.
 metadata:
@@ -23,13 +23,13 @@ metadata:
 
 # ScraperAPI Crawler
 
-The Crawler discovers and scrapes linked pages automatically, starting from a seed URL and
+The Crawler discovers and fetches linked pages automatically, starting from a seed URL and
 following links that match your regex pattern. Use it when you need data from many pages of a
 site but don't have the URLs upfront.
 
 ## When NOT to use the Crawler
 
-- **You have a known URL list** → use the [Async API](https://docs.scraperapi.com/asynchronous-api) instead; it's cheaper and more predictable.
+- **You have a known URL list** → use the [Async API](https://docs.scraperapi.com/asynchronous-api/overview) instead; it's cheaper and more predictable.
 - **You need a single page** → use the Standard API (`api.scraperapi.com`).
 - **The content is behind login** → the Crawler only accesses publicly available pages.
 - **Free plan, need depth > 1** → free accounts are capped at `max_depth: 1`.
@@ -68,7 +68,7 @@ job = requests.post(
         # Required: results are delivered to this webhook (see Webhooks)
         "callback": {
             "type": "webhook",
-            "url":  "https://yourapp.com/crawler-results"
+            "url":  "https://example.com/crawler-results"
         },
     }
 ).json()
@@ -81,7 +81,7 @@ print(f"Started: {job_id}")
 
 | Parameter | Description |
 |-----------|-------------|
-| `api_key` | Your ScraperAPI key (read from env, never hardcode) |
+| `api_key` | Your ScraperAPI key (`YOUR_API_KEY` in the examples; never commit a real key) |
 | `start_url` | Seed URL — where the crawl begins |
 | `url_regexp_include` | Regex defining which URLs to crawl (see patterns below) |
 | `max_depth` **or** `crawl_budget` | Must provide at least one; providing both applies whichever limit is hit first |
@@ -133,7 +133,7 @@ limit is hit first.
 Depth 0 = start URL only. Depth 1 = start URL + every page it links to. Depth 2 = one level
 deeper, and so on.
 
-## Per-Page Scraping Parameters (`api_params`)
+## Per-Page Fetch Parameters (`api_params`)
 
 Controls how each discovered page is fetched. All standard ScraperAPI parameters are supported:
 
@@ -148,19 +148,22 @@ Controls how each discovered page is fetched. All standard ScraperAPI parameters
 }
 ```
 
-Add `render: true` only if the site uses JavaScript to load content — it multiplies the credit
-cost of every crawled page. Test without it first.
+Set these when you start the job, for the content you need: `render` for pages built with
+JavaScript, `country_code` for a country's view, `device_type` for the mobile or desktop version,
+`premium` for one of the premium geolocations. `render: true` costs 10 credits per page instead
+of 1, so add it only if the site builds its content with JavaScript.
 
 ## Tracking a Crawl
 
-There is no documented endpoint for polling a crawl's progress. Track it through the webhook:
-each scraped page arrives as its own payload, and a final summary payload arrives when the crawl
+There is no documented REST endpoint for polling a crawl's progress (in a session with the
+ScraperAPI MCP server, the `crawler_job_status` tool reports it). Track it through the webhook:
+each fetched page arrives as its own payload, and a final summary payload arrives when the crawl
 ends. Job states: `delayed` → `running` → `completed` / `failed` / `cancelled` → `in delivery` →
 `delivered`.
 
 ## Webhooks
 
-`callback` is required. ScraperAPI POSTs to your endpoint as each page is scraped (not just at
+`callback` is required. ScraperAPI POSTs to your endpoint as each page is fetched (not just at
 the end). Per-page payloads include `jobId`, `url`, `status`, `credits` (this page's cost),
 `currentCost` (running total) and `currentDepth`; failed pages carry a `failReason`.
 
@@ -171,7 +174,7 @@ The final summary payload includes `jobId`, `jobState`, `jobCost`, `crawlBudget`
 {
   "callback": {
     "type": "webhook",
-    "url": "https://yourapp.com/crawler-results"
+    "url": "https://example.com/crawler-results"
   }
 }
 ```
@@ -200,7 +203,7 @@ plan — free accounts can only run one-time crawls at `max_depth: 1`.
 
 Crawler credit cost = **sum of all individual page requests** in the crawl. Each page costs the
 same as a direct Standard API call with the same `api_params` (render, premium, etc.), at the
-site's rate: 1 on a normal site, 10 behind Cloudflare and similar, 5 on Amazon/Walmart/eBay.
+site's rate: 1 on most sites, 5 on Amazon/Walmart/eBay, 10 on Home Depot and some other sites.
 
 Set `crawl_budget` to cap total credits. The crawl stops gracefully when the budget is reached —
 it will not exceed it. `200` and `404` pages are charged; failed (`500`) ones are not.
@@ -215,12 +218,16 @@ If a single page would cost more than `crawl_budget`, the job fails to start.
 |------|---------|--------|
 | 200 | Job created | Continue |
 | 400 | Malformed request | Check required fields and regex syntax |
-| 401 | Invalid API key | Check your API key |
-| 403 | Free plan limit hit: `max_depth` above 1, or a `schedule` | Lower `max_depth` to 1, drop `schedule`, or upgrade |
+| 401 | Invalid or missing API key | Do not retry with the same key; ask the user for it |
+| 403 | The plan doesn't allow this job. On the free plan: `max_depth` above 1, or a `schedule` | Do not retry. Tell the user the message in the response body; they can lower `max_depth` to 1, drop `schedule`, or upgrade |
+
+A page that fails inside a crawl arrives in the webhook with a `failReason` and is listed under
+`failed` in the summary. Report those URLs; do not restart the crawl with other `api_params` to
+get a different result.
 
 ## Documentation
 
-- [Crawler overview](https://docs.scraperapi.com/scraperapi-crawler-v2.0)
+- [Crawler overview](https://docs.scraperapi.com/scraperapi-crawler-v2.0/introduction)
 - [Job lifecycle and parameters](https://docs.scraperapi.com/scraperapi-crawler-v2.0/crawler-api/job-lifecycle)
 - [Callbacks, errors and best practices](https://docs.scraperapi.com/scraperapi-crawler-v2.0/crawler-api/callbacks-errors-and-best-practices)
 - [Dashboard](https://dashboard.scraperapi.com/)
