@@ -60,5 +60,5 @@
 ## Gap report
 | Gap | Why it wasn't filled | Suggested follow-up |
 |-----|---------------------|-------------------|
-| [e.g. Pricing page returned empty] | [e.g. Page appears JS-rendered] | [e.g. Retry `scrape` with `render: true` (add `premium: true` only if it's still blocked), or check `[player] pricing site:g2.com`] |
+| [e.g. Pricing page returned empty] | [e.g. Page appears JS-rendered] | [e.g. Fetch again with `render: true`, or check `[player] pricing site:g2.com`] |
 | [e.g. Enterprise pricing not visible] | [e.g. Expected — enterprise is negotiated] | [e.g. Search `[player] pricing enterprise OR custom quote reviews` for buyer estimates] |

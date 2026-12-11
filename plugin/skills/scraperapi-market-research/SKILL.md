@@ -6,7 +6,7 @@ description: >
   price and category structure, or the competitive landscape, even if they don't say "market
   research". Trigger on: "research the [X] market", "what do customers think about [category]",
   "how is [category] priced", "what trends are shaping [industry]", "who are the players in
-  [space]". It works at the category level: for a profile of one person or company use
+  [space]". It works at the category level: for a profile of one company use
   scraperapi-lead-enrichment; for keyword SERP analysis use scraperapi-serp-intelligence; for the
   current price of specific products use scraperapi-price-monitoring; to run the standalone Python
   research script use scraperapi-research-agent. Requires the ScraperAPI MCP server.
@@ -23,7 +23,7 @@ metadata:
 
 # Market Research
 
-Live market research powered by ScraperAPI's web scraping infrastructure. Pulls structured data from search engines, product platforms, review sites, job boards, and any public URL, then synthesizes it into research-grade analysis.
+Live market research powered by ScraperAPI. Pulls structured data from search results, product platforms and job listings, fetches public pages such as pricing and review pages, then synthesizes it into research-grade analysis.
 
 **You, Claude, make the tool calls yourself.** Call the MCP tools, read the results, and report findings. The user asked for research, so code or instructions for running the calls themselves would hand the work back to them.
 
@@ -43,21 +43,21 @@ These tools come from the ScraperAPI MCP server. Their full names carry a prefix
 | `google_news` | Trend signals, recent market moves, funding and launches | `query`, `countryCode` |
 | `google_shopping` | Category pricing structure, product listings at scale | `query`, `countryCode` |
 | `google_jobs` | Market-level hiring signals, technology bets, expansion | `query`, `countryCode` |
-| `scrape` | Any public URL: homepages, pricing pages, review pages | `url`, `render`, `premium`, `countryCode`, `outputFormat` (`markdown` reads well) |
+| `scrape` | Any public URL: homepages, pricing pages, review pages | `url`, `render`, `countryCode`, `outputFormat` (`markdown` reads well) |
 | `amazon_search` | Category structure, bestseller rankings, price distribution | `query`, `tld` |
 | `amazon_product` | Product detail, rating, review summary | `asin` (take it from `amazon_search` results) |
 | `amazon_offers` | Seller landscape, price variation across sellers | `asin` |
 | `walmart_search` | Category structure and pricing on Walmart | `query` |
 | `walmart_product` | Product detail and pricing | `productId` (from `walmart_search`) |
-| `walmart_review` | Consumer sentiment on physical products | `productId`, `sort` (`recent`, `helpful`) |
+| `walmart_review` | Consumer sentiment on physical products | `productId`, `sort` (`submission-desc` for newest first, `helpful`) |
 | `ebay_search` | Resale market structure and demand signals | `query` |
 | `ebay_product` | Secondary market pricing, condition distribution | `productId` |
 
-The crawler tools (`crawler_job_start`, `crawler_job_status`) deliver their results to a webhook, which a chat session can't receive, so they don't fit this workflow. When a module needs many pages from one site, find the URLs with `google_search` (for example `site:example.com/blog`) and `scrape` the best few.
+The crawler tools (`crawler_job_start`, `crawler_job_status`) deliver their results to a webhook, which a chat session can't receive, so they don't fit this workflow. When a module needs many pages from one site, find the URLs with `google_search` (for example `site:example.com/blog`) and fetch the best few with `scrape`.
 
 ### When to render
 
-`scrape` without flags costs 1 credit on an ordinary site and works for static HTML: news articles, Wikipedia, most company homepages and `/pricing` pages. Add `render: true` (10 credits) when the page builds its content with JavaScript and a plain fetch returns an empty shell, as on G2 grids, Glassdoor or React apps. Add `premium: true` as well (25 credits together) only when a rendered request is still blocked. Try the cheaper call first: most pages don't need either flag.
+`scrape` without flags costs 1 credit on most sites and works for static HTML: news articles, Wikipedia, most company homepages and `/pricing` pages. Set `render: true` (10 credits) when the page builds its content with JavaScript, as single-page apps and interactive comparison grids do; a `200` response with an empty shell is the sign. Most pages don't need it.
 
 ---
 
@@ -101,9 +101,8 @@ Credits per call ([current costs](https://docs.scraperapi.com/getting-started/qu
 | `amazon_*`, `walmart_*`, `ebay_*` | 5 |
 | `scrape`, plain | 1 |
 | `scrape` with `render` | 10 |
-| `scrape` with `render` + `premium` | 25 |
 
-The `scrape` costs are for an ordinary site. Sites behind bot protection cost more, so treat the estimate as a floor.
+The `scrape` costs are for most sites. Some sites cost 10 credits per request, so treat the estimate as a floor.
 
 A module typically takes 6–12 calls, mostly Google searches, so 150–300 credits. A full four-module report is about 600–1,000 credits. Give the user that estimate before running more than one module.
 
@@ -121,9 +120,10 @@ When you stop, say why in one line ("Stopping data collection: the last four sea
 |----------|-----------|
 | Empty result | Try one alternative query or URL. If it's still empty, log the gap and move on. |
 | Gated or paywalled page | Note it, and look for the same facts in search snippets or a cached review. Don't reconstruct gated content from memory. |
-| 429 (too many requests) | Retry once later in the run, after other calls. If it fails again, stop collecting and note it. |
-| 500 | The page blocked the request (not charged). Retry once with `render`, then with `premium`; skip after that. |
-| 403 | The account is out of credits. Stop and tell the user; they can add credits at https://dashboard.scraperapi.com/billing. |
+| 429 (too many requests) | Retry the same call once later in the run, after other calls. If it fails again, stop collecting and note it. |
+| 500 | ScraperAPI could not return the page (not charged). Retry the same call once; if it fails again, skip the URL and log it in the gap report. Do not change parameters to get a different result. |
+| 401 | The API key is invalid. Stop and tell the user. |
+| 403 | The account can't make the request, usually out of credits. Stop and tell the user; they can add credits at https://dashboard.scraperapi.com/billing. |
 | Irrelevant result | Skip it and query a different source. It doesn't count toward the stop conditions. |
 
 ---
@@ -150,7 +150,7 @@ Read only the reference files for the modules you run.
 2. **Separate data from inference.** "The data shows X" and "this suggests Y" are different claims; use that language.
 3. **Cite every data point** with its source URL, and give every sentiment finding at least one direct quote with source and approximate date.
 4. **Mark confidence.** Say when a finding is well supported and when it's directional. A single data point is not a pattern.
-5. **Name the sampling limits.** Reviews skew toward strong opinions, Reddit skews technical, and published prices aren't negotiated enterprise prices.
+5. **Name the sampling limits.** Reviews skew toward strong opinions, discussion forums skew technical, and published prices aren't negotiated enterprise prices.
 6. **Report only what the tools returned.** When a gap remains, say so in the gap report rather than filling it from memory: the user can't tell a remembered figure from a live one.
 7. **Tiered recommendations:** Immediate, Near-term, Strategic. Each one specific to the findings.
 8. **Date-stamp the report:** "Data collected on [YYYY-MM-DD]".

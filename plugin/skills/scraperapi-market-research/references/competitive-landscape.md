@@ -11,7 +11,7 @@
 Run these in parallel (first batch — discover who's in the market):
 - Call `google_search` with `query = "best [category] tools [year]"` — surfaces comparison roundups
 - Call `google_search` with `query = "[category] alternatives OR competitors"` — surfaces head-to-head comparisons
-- Call `google_search` with `query = "site:g2.com [category] grid OR leaders"` — surfaces analyst-style market maps
+- Call `google_search` with `query = "[category] market leaders comparison"` — surfaces analyst-style market maps
 - Call `google_news` with `query = "[category] funding OR acquisition OR launch"` — surfaces recent moves
 
 From the results, identify the 6–8 most significant players. Then fetch their homepages in parallel (standard fetch — limit to top players):

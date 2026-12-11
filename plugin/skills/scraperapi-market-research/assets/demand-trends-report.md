@@ -54,5 +54,5 @@
 ## Gap report
 | Gap | Why it wasn't filled | Suggested follow-up |
 |-----|---------------------|-------------------|
-| [e.g. No funding news found] | [e.g. No results for funding queries] | [e.g. Search `[category] site:crunchbase.com` or `[category] series A OR seed [current year]`] |
-| [e.g. Hiring signal weak] | [e.g. Google Jobs returned few results] | [e.g. Check `site:greenhouse.io [category]` or `site:lever.co [category]`] |
+| [e.g. No funding news found] | [e.g. No results for funding queries] | [e.g. Search `[category] funding announcement` or `[category] series A OR seed [current year]`] |
+| [e.g. Hiring signal weak] | [e.g. Google Jobs returned few results] | [e.g. Search `[category] careers OR "we're hiring"` and fetch the top companies' careers pages] |
