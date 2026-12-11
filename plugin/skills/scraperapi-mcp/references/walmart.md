@@ -21,7 +21,7 @@ Product search results with titles, prices, and product IDs.
 | `page` | number | No | Page number for pagination |
 
 ### Best Practices
-- Extract product IDs from results to feed into `walmart_product` or `walmart_review`.
+- Each result has an `id` and a `url`. For `walmart_review`, use the numeric item ID at the end of the result's `url` (e.g. `5162907971`), not the `id` field: with the `id` field the call returns no reviews and is still charged.
 - Set `tld` to match the target market — `"com"` for US, `"ca"` for Canada, `"com.mx"` for Mexico.
 
 ---
@@ -66,7 +66,7 @@ Product reviews by product ID with filtering and sorting.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `productId` | string | Yes | Walmart product ID |
+| `productId` | string | Yes | The numeric item ID from the product URL (e.g. `5162907971`) |
 | `page` | number | No | Page number for pagination |
 | `sort` | string | No | Sort order: `"relevancy"`, `"helpful"`, `"submission-desc"`, `"submission-asc"`, `"rating-desc"`, `"rating-asc"` |
 | `ratings` | string | No | Comma-separated star ratings to include, any of 1–5 (e.g. `"4,5"`) |
@@ -82,5 +82,5 @@ Product reviews by product ID with filtering and sorting.
 
 1. **Search**: `walmart_search` with `query` to find products
 2. **Details**: `walmart_product` with the product ID for full info
-3. **Reviews**: `walmart_review` with the product ID to analyze customer feedback
+3. **Reviews**: `walmart_review` with the numeric item ID from the product URL to analyze customer feedback
 4. **Browse**: `walmart_category` to explore products within a department

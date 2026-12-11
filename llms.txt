@@ -488,6 +488,8 @@ product = structured_get("amazon/product", {"asin": "B07FTKQ97Q", "tld": "com"})
 | `walmart/category` | `category` | `tld`, `country_code`, `page` |
 | `walmart/review` | `product_id` | `tld`, `country_code`, `page`, `sort` (`relevancy`, `helpful`, `submission-desc`, `submission-asc`, `rating-desc`, `rating-asc`), `ratings` (e.g. `4,5`), `verified_purchase` |
 
+For `walmart/review`, `product_id` is the numeric item ID at the end of the product URL (e.g. `5162907971`). The `id` field in `walmart/search` results is a different value; with it the call returns no reviews and is still charged.
+
 ### eBay (5 credits)
 
 | Path | Required | Optional |

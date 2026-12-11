@@ -49,7 +49,7 @@ These tools come from the ScraperAPI MCP server. Their full names carry a prefix
 | `amazon_offers` | Seller landscape, price variation across sellers | `asin` |
 | `walmart_search` | Category structure and pricing on Walmart | `query` |
 | `walmart_product` | Product detail and pricing | `productId` (from `walmart_search`) |
-| `walmart_review` | Consumer sentiment on physical products | `productId`, `sort` (`submission-desc` for newest first, `helpful`) |
+| `walmart_review` | Consumer sentiment on physical products | `productId` (the numeric item ID at the end of the product URL), `sort` (`submission-desc` for newest first, `helpful`) |
 | `ebay_search` | Resale market structure and demand signals | `query` |
 | `ebay_product` | Secondary market pricing, condition distribution | `productId` |
 
