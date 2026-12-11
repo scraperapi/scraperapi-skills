@@ -1,7 +1,7 @@
 ---
 name: scraperapi-research-agent
 description: >
-  Sets up and runs a Python research script in the user's project: it plans Google searches, scrapes the top sources
+  Sets up and runs a Python research script in the user's project: it plans Google searches, fetches the top sources
   through ScraperAPI, uploads them to the Anthropic Files API, and has Claude write a cited
   markdown report with a numbered source list. Use only when the user wants this script run, or
   wants a standalone, repeatable research pipeline outside the chat. Trigger on: "run the
@@ -9,9 +9,9 @@ description: >
   script that researches a question and writes a cited report". Requires Python 3.10+, `pip install
   -U requests anthropic`, a ScraperAPI key and an Anthropic API key. For research done directly in the
   conversation, use the ScraperAPI MCP tools (scraperapi-mcp); for a whole market or category, use
-  scraperapi-market-research; for one person or company, use scraperapi-lead-enrichment.
+  scraperapi-market-research; for one company, use scraperapi-lead-enrichment.
 
-  Note: Transmits user-supplied queries, URLs, and content to ScraperAPI; uploads scraped content
+  Note: Transmits user-supplied queries, URLs, and content to ScraperAPI; uploads fetched content
   to the Anthropic Files API.
 metadata:
   openclaw:
@@ -53,7 +53,7 @@ Before starting a research run, establish:
 - [ ] **Question clarity** — Is the question specific enough to produce useful search queries? Vague questions like "tell me about AI" produce noise. Better: "What are the tradeoffs between RAG and fine-tuning for domain-specific LLMs?"
 - [ ] **Source count** — How many sources are needed? 3–5 is usually sufficient for a factual summary; 8–10 for a comparative analysis. More sources = more ScraperAPI credits.
 - [ ] **Recency** — The script doesn't filter search results by date. If the answer depends on recent events, put the year or "latest" in the question so the planned searches carry it.
-- [ ] **Credit budget** — Each Google search costs 25 credits and the script runs 1–3. Each scraped page costs 1 credit on a normal site and 10 on a bot-protected one. 5 sources on normal sites ≈ 30–85 credits; see [Credit cost estimate](#credit-cost-estimate).
+- [ ] **Credit budget** — Each Google search costs 25 credits and the script runs 1–3. Each fetched page costs 1 credit on most sites (some cost 10). 5 sources ≈ 30–85 credits; see [Credit cost estimate](#credit-cost-estimate).
 - [ ] **Stop condition** — Define when to stop. The default stop is `--max-sources` (5). Do not loop indefinitely.
 
 ---
@@ -68,14 +68,14 @@ Before starting a research run, establish:
    ↓ ScraperAPI google/search structured endpoint → list of (url, title, snippet)
 
 3. DEDUPLICATE
-   ↓ Filter to top N unique URLs (default: 5), skipping PDFs and low-quality domains
+   ↓ Filter to top N unique URLs (default: 5), skipping PDFs, video and social network domains
 
 4. FETCH
-   ↓ ScraperAPI scrape each URL as markdown (output_format=markdown)
-   ↓ Skip pages returning < 200 characters (blocked, error pages)
+   ↓ ScraperAPI fetches each URL as markdown (output_format=markdown)
+   ↓ Skip pages returning < 200 characters (empty or error pages)
 
 5. UPLOAD
-   ↓ Upload each scraped page to Anthropic Files API as a text/plain artifact
+   ↓ Upload each fetched page to Anthropic Files API as a text/plain artifact
    ↓ Store file_id for each source
 
 6. SYNTHESIZE
@@ -95,7 +95,7 @@ STOP when: max_sources reached, or all queries exhausted (whichever comes first)
 
 The agent stops when any of the following is true:
 
-1. **`--max-sources` reached** (default: 5): that many pages scraped successfully.
+1. **`--max-sources` reached** (default: 5): that many pages fetched successfully.
 2. **Candidates exhausted**: the script tries at most `2 × --max-sources` URLs from the searches, then stops even if fewer pages succeeded.
 
 Together these bound a run: at most 3 searches and `2 × --max-sources` page fetches, so `--max-sources` is the credit cap.
@@ -107,9 +107,9 @@ Together these bound a run: at most 3 searches and `2 × --max-sources` page fet
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--question` | (required) | Research question |
-| `--max-sources` | 5 | Max pages to scrape (credit budget) |
+| `--max-sources` | 5 | Max pages to fetch (credit budget) |
 | `--output` | stdout | Write report to file |
-| `--country` | `us` | ScraperAPI country code for geo-targeted results |
+| `--country` | `us` | Country code: search results and pages as they appear in that country |
 | `--model` | `claude-opus-4-8` | Anthropic model for synthesis |
 
 ---
@@ -130,26 +130,26 @@ The report is a markdown document with:
 
 ScraperAPI credits per run, from the [public credit costs](https://docs.scraperapi.com/getting-started/quick-start/credits-and-requests-costs):
 
-| Sources | Searches (1–3 × 25) | Page fetches, normal sites (1 each) | ScraperAPI total | Anthropic tokens |
+| Sources | Searches (1–3 × 25) | Page fetches, most sites (1 each) | ScraperAPI total | Anthropic tokens |
 |---------|--------------------|-------------------------------------|------------------|------------------|
 | 3 | 25–75 | 3–6 | ~28–81 | ~15K in / ~2K out |
 | 5 | 25–75 | 5–10 | ~30–85 | ~25K in / ~3K out |
 | 10 | 25–75 | 10–20 | ~35–95 | ~50K in / ~5K out |
 
-Page fetches range up to `2 × --max-sources` because the script tries extra candidates when a page fails. Pages behind bot protection cost 10 credits each, so a run on protected sites can reach 75 + 20 × `--max-sources`. Only successful (200) and not-found (404) responses are charged.
+Page fetches range up to `2 × --max-sources` because the script tries extra candidates when a page fails. Some sites cost 10 credits per page, so a run can reach 75 + 20 × `--max-sources`. Only successful (200) and not-found (404) responses are charged.
 
 ---
 
 ## ScraperAPI Endpoints Used
 
 - **Google Search** — `GET https://api.scraperapi.com/structured/google/search` — finds source URLs
-- **Scrape** — `GET https://api.scraperapi.com/?output_format=markdown` — fetches page content
+- **Fetch a page** — `GET https://api.scraperapi.com/?output_format=markdown` — returns page content as markdown
 
 See [ScraperAPI docs](https://docs.scraperapi.com/) for rate limits and credit costs.
 
 ## Anthropic APIs Used
 
-- **Files API** — uploads scraped pages as document artifacts
+- **Files API** — uploads fetched pages as document artifacts
 - **Messages API** — Claude synthesizes the report with citations
 
 Requires an Anthropic API key with access to `claude-opus-4-8` and the Files API.
