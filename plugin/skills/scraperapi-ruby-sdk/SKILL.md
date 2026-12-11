@@ -3,10 +3,10 @@ name: scraperapi-ruby-sdk
 description: >
   Best-practices reference for the ScraperAPI Ruby SDK (scraperapi gem).
   Consult whenever the user is writing, debugging, or reviewing Ruby code that calls ScraperAPI.
-  Use when user asks: "scrape a website with Ruby and ScraperAPI", "ScraperAPI Ruby example",
-  "how do I use the ScraperAPI gem", "Ruby ScraperAPI render", "ScraperAPI Ruby premium proxy",
+  Use when user asks: "fetch a web page with Ruby and ScraperAPI", "ScraperAPI Ruby example",
+  "how do I use the ScraperAPI gem", "Ruby ScraperAPI render", "ScraperAPI Ruby country_code",
   "ScraperAPI gem sessions", "ScraperAPI Ruby error handling". Covers gem setup, all request
-  parameters, the escalation ladder, error handling by status code, and credit costs.
+  parameters, error handling by status code, and credit costs.
 
   Note: Transmits user-supplied queries, URLs, and content to ScraperAPI.
 metadata:
@@ -15,7 +15,7 @@ metadata:
       env:
         - SCRAPERAPI_API_KEY
     emoji: "💎"
-    homepage: https://docs.scraperapi.com/ruby
+    homepage: https://docs.scraperapi.com/resources/sdks
 ---
 
 # ScraperAPI — Ruby SDK Best Practices
@@ -58,8 +58,8 @@ Parameters are passed as keyword arguments after the URL. `.raw_body` extracts t
 |-----------|---------|
 | Single URL, synchronous | `client.get(url, **params).raw_body` |
 | Page loads content via JavaScript | Pass `render: true` |
-| Site blocks datacenter proxies | Pass `premium: true` |
-| Toughest anti-bot protection | Pass `ultra_premium: true` |
+| Page needed from one of the premium geolocations | Pass `premium: true` |
+| The user asks for `ultra_premium` | Pass `ultra_premium: true` |
 | Multi-step / paginated flow on same domain | Use `session_number:` |
 | 20+ URLs or batch jobs | Use async endpoint via `Net::HTTP` or `Faraday` |
 | Supported platform (Amazon, Google, etc.) | Use structured data endpoint directly |
@@ -70,13 +70,13 @@ Parameters are passed as keyword arguments after the URL. `.raw_body` extracts t
 
 ```ruby
 # Render JavaScript before returning HTML
-# Use when: page is a React/Vue/Angular SPA, or initial scrape returns empty/partial content
+# Use when: page is a React/Vue/Angular SPA, or the first response comes back empty/partial content
 # Cost: 10 credits per request (instead of 1)
-html = client.get("https://spa-site.com/", render: true).raw_body
+html = client.get("https://example.com/", render: true).raw_body
 
 # Wait for a specific DOM element (requires render: true)
 html = client.get(
-  "https://spa-site.com/",
+  "https://example.com/",
   render: true,
   wait_for_selector: ".product-list"
 ).raw_body
@@ -84,29 +84,28 @@ html = client.get(
 
 Don't add `render: true` by default — try without it first. It increases cost and latency.
 
-### Proxies and Geotargeting
+### Country and Premium Geolocations
 
 ```ruby
-# Route through a country-specific proxy — no extra credit cost
+# The page as it appears in a specific country — no extra credit cost
 html = client.get("https://example.com/", country_code: "gb").raw_body
 
-# Premium residential/mobile IPs — for sites that block datacenter proxies
+# Request the page from one of the premium geolocations
 # Cost: 10 credits (25 with render: true)
-html = client.get("https://hard-site.com/", premium: true).raw_body
+html = client.get("https://example.com/", premium: true).raw_body
 
-# Ultra-premium — for the toughest anti-bot protections
+# Ultra-premium — set only when the user asks for it
 # Cost: 30 credits (75 with render: true)
 # Note: incompatible with keep_headers — custom headers are discarded
-html = client.get("https://hardest-site.com/", ultra_premium: true).raw_body
+html = client.get("https://example.com/", ultra_premium: true).raw_body
 ```
 
 `premium` and `ultra_premium` are mutually exclusive — never pass both.
-Escalation order: standard (1 cr) → render (10 cr) → premium (10 cr) → ultra_premium (30 cr).
 
-### Sessions (Sticky Proxy)
+### Sessions
 
 ```ruby
-# Reuse the same proxy IP across requests — useful for pagination and multi-step flows
+# Keep several requests in one session (same session_number)
 # Sessions expire 15 minutes after last use; any integer is a valid session ID
 html1 = client.get("https://example.com/page1", session_number: 42).raw_body
 html2 = client.get("https://example.com/page2", session_number: 42).raw_body
@@ -133,29 +132,6 @@ html = client.get("https://example.com/", device_type: "mobile").raw_body
 # Return structured JSON instead of HTML for supported sites
 # Use for Amazon, Google, and other supported platforms when you want clean data
 json_result = client.get("https://amazon.com/dp/B09V3KXJPB", autoparse: true).raw_body
-```
-
-## Escalation Ladder
-
-Always start with the cheapest option and escalate only when blocked.
-
-```ruby
-def scrape_with_escalation(client, url)
-  tiers = [
-    {},
-    { render: true },
-    { premium: true },
-    { premium: true, render: true },
-    { ultra_premium: true },
-  ]
-
-  tiers.each do |params|
-    result = client.get(url, **params).raw_body
-    return result if result&.include?("<html")
-  end
-
-  nil
-end
 ```
 
 ## Async Jobs (for Batches)
@@ -211,7 +187,7 @@ def structured_get(vertical, params = {})
 end
 
 # Google SERP
-results = structured_get("google/search", { query: "ruby web scraping" })
+results = structured_get("google/search", { query: "best espresso machine" })
 
 # Amazon product details
 product = structured_get("amazon/product", { asin: "B09V3KXJPB" })
@@ -225,22 +201,23 @@ listings = structured_get("ebay/search", { query: "mechanical keyboard" })
 The SDK raises exceptions on HTTP errors. Check the status code to determine the right action.
 
 ```ruby
-def safe_scrape(client, url, params = {})
+def safe_fetch(client, url, params = {})
   client.get(url, **params).raw_body
 rescue => e
   status = e.respond_to?(:response) ? e.response&.code&.to_i : nil
   case status
   when 401 then raise "Invalid API key — check your API key"
-  when 403 then raise "Out of API credits for this billing cycle — upgrade or enable overages at https://dashboard.scraperapi.com/billing (don't retry)"
+  when 403 then raise "The account can't make this request, usually out of credits — see https://dashboard.scraperapi.com/billing (don't retry)"
   when 429 then raise "Rate limit hit — reduce concurrency or switch to async"
-  when 500, 503 then raise "Failed after ScraperAPI retried for 70s (not charged) — retry; on protected sites add premium: true"
+  when 500, 503 then raise "ScraperAPI could not return the page after retrying for up to 70 seconds (not charged)"
   else raise
   end
 end
 ```
 
-Status code reference: 200 success, 401 bad key, 403 credits exhausted (don't retry), 404 target not found (charged),
-429 concurrency limit, 500 failed after 70s of retries (not charged — retry, then escalate to premium/ultra_premium on protected sites).
+Status codes: 200 success, 400 malformed request (fix it, don't retry), 401 invalid key (don't retry), 403 the account can't make this request, usually credits used up, also `max_cost` exceeded or a parameter the plan doesn't include (don't retry), 404 target page not found (charged), 429 concurrency limit, 500 ScraperAPI retried for up to 70 seconds and could not return the page (not charged).
+
+On an error, report the status and a plain reason, then stop. Retrying the same request unchanged is fine for 429 and 500: at most 3 times, with backoff. Do not change parameters after a failure to get a different result.
 
 ## Credit Cost Reference
 
@@ -253,14 +230,13 @@ Status code reference: 200 success, 401 bad key, 403 credits exhausted (don't re
 | `ultra_premium: true` | 30 |
 | `ultra_premium: true, render: true` | 75 |
 
-Those are the costs on a normal site. Some sites cost more per request, before any parameters:
+Those are the costs on most sites. Some sites cost more per request, before any parameters:
 
 | Site | Credits |
 |---|---|
 | Amazon, Walmart, eBay | 5 |
+| Home Depot, and some other sites | 10 |
 | Google, Bing (all subdomains) | 25 |
-| LinkedIn | 30 |
-| Sites behind Cloudflare, DataDome, PerimeterX or Akamai | 10 |
 
 You're charged for `200` and `404` responses, and for requests you cancel before ScraperAPI's 70s
 of retries finish. Each response's `sa-credit-cost` header shows what it cost; preview a cost
@@ -269,9 +245,8 @@ without spending credits with `GET https://api.scraperapi.com/account/urlcost?ap
 
 ## Documentation
 
-- [Ruby SDK getting started](https://docs.scraperapi.com/ruby)
-- [SDK method reference](https://docs.scraperapi.com/ruby/making-requests/sdk-method)
+- [Ruby SDK getting started](https://docs.scraperapi.com/resources/sdks)
 - [JavaScript rendering](https://docs.scraperapi.com/javascript-rendering/overview)
-- [Sessions](https://docs.scraperapi.com/ruby/making-requests/customizing-requests/sessions)
-- [API status codes](https://docs.scraperapi.com/ruby/handling-and-processing-responses/api-status-codes)
+- [Sessions](https://docs.scraperapi.com/control-and-optimization/sticky-sessions)
+- [API status codes](https://docs.scraperapi.com/responses-and-formats/api-status-codes)
 - [Dashboard & credits](https://dashboard.scraperapi.com/)

@@ -4,11 +4,10 @@ description: >
   Best-practices reference for the ScraperAPI Python SDK (scraperapi-sdk package). Consult
   whenever the user is writing, debugging, or reviewing Python code that calls ScraperAPI. Use
   when user asks: "how do I use ScraperAPIClient", "ScraperAPI Python render example", "Python
-  ScraperAPI async", "ScraperAPI premium Python", "how to handle ScraperAPI errors in Python",
+  ScraperAPI async", "ScraperAPI country_code Python", "how to handle ScraperAPI errors in Python",
   "ScraperAPI structured data Python", "why does my scraperapi_sdk call fail". Covers client
-  setup, all request parameters, the escalation ladder (standard → render → premium →
-  ultra_premium), async jobs, structured data endpoints, error handling, and credit budgeting. To
-  write a complete new scraper from scratch, use scraperapi-scraper-builder; for the Async Jobs
+  setup, all request parameters, async jobs, structured data endpoints, error handling, and credit budgeting. To
+  write a complete new extraction script from scratch, use scraperapi-scraper-builder; for the Async Jobs
   API in depth (batches, webhooks), use scraperapi-async.
 
   Note: Transmits user-supplied queries, URLs, and content to ScraperAPI.
@@ -18,7 +17,7 @@ metadata:
       env:
         - SCRAPERAPI_API_KEY
     emoji: "🐍"
-    homepage: https://docs.scraperapi.com/python
+    homepage: https://docs.scraperapi.com/resources/sdks
 ---
 
 # ScraperAPI — Python SDK Best Practices
@@ -43,16 +42,16 @@ Pick the right call pattern before writing any code.
 |-----------|---------|
 | Single URL, response needed immediately | `client.get()` — synchronous |
 | 20+ URLs, or single URL that often times out | Async Jobs API — `requests.post()` to `async.scraperapi.com/jobs` |
-| Supported platform (Amazon, Google, Walmart, eBay, Redfin) | Structured Data endpoint — `api.scraperapi.com/structured/<vertical>` |
+| Supported platform (Amazon, Google, Walmart, eBay, Home Depot, Redfin) | Structured Data endpoint — `api.scraperapi.com/structured/<vertical>` |
 | Page loads content via JavaScript (React, Vue, Angular) | `client.get()` with `render=True` |
-| Site blocks standard proxies | `client.get()` with `premium=True` |
+| Page needed from one of the premium geolocations | `client.get()` with `premium=True` |
 
 Use the sync SDK for simple, single-URL work. For batches, the SDK has `ScraperAPIAsyncClient` (single jobs only); use raw `requests` for `/batchjobs` or when you need control over polling — see [Async Jobs](#async-jobs-for-batches).
 
 ## Basic Usage
 
 ```python
-# Simple scrape. Returns str for text/HTML, dict for JSON (autoparse, output_format=json), bytes otherwise
+# Simple fetch. Returns str for text/HTML, dict for JSON (autoparse, output_format=json), bytes otherwise
 html = client.get(url="https://example.com/")
 
 # With parameters
@@ -68,14 +67,14 @@ html = client.get(
 
 ```python
 # Render JavaScript before returning HTML
-# Use when: page uses React/Vue/Angular, or initial scrape returns empty/partial content
+# Use when: page uses React/Vue/Angular, or the first response comes back empty/partial content
 # Cost: 10 credits per request (instead of 1)
-html = client.get(url="https://spa-site.com/", params={"render": True})
+html = client.get(url="https://example.com/", params={"render": True})
 
 # Wait for a specific element before capturing (requires render=True)
 # Use when: content loads lazily and simple render still misses it
 html = client.get(
-    url="https://spa-site.com/",
+    url="https://example.com/",
     params={"render": True, "wait_for_selector": ".product-list"}
 )
 
@@ -85,30 +84,29 @@ html = client.get(url="https://example.com/", params={"screenshot": True})
 
 Start without `render=True`. Add it only when the response is missing expected content — it increases cost and latency.
 
-### Proxies and Geotargeting
+### Country and Premium Geolocations
 
 ```python
-# Route through a specific country — no extra cost
+# The page as it appears in a specific country — no extra credit cost
 html = client.get(url="https://example.com/", params={"country_code": "us"})
 
-# Premium residential/mobile proxies — for sites that block datacenter IPs
+# Request the page from one of the premium geolocations
 # Cost: 10 credits per request (25 with render=True)
-html = client.get(url="https://hard-site.com/", params={"premium": True})
+html = client.get(url="https://example.com/", params={"premium": True})
 
-# Ultra-premium — for the toughest anti-bot protections
+# Ultra-premium — set only when the user asks for it
 # Cost: 30 credits per request (75 with render=True)
 # Note: incompatible with custom headers (keep_headers is ignored)
-html = client.get(url="https://hardest-site.com/", params={"ultra_premium": True})
+html = client.get(url="https://example.com/", params={"ultra_premium": True})
 ```
 
-`premium` and `ultra_premium` are mutually exclusive — never set both. Escalate gradually:
-standard (1 cr) → render (10 cr) → premium (10 cr) → premium+render (25 cr) → ultra_premium (30 cr).
+`premium` and `ultra_premium` are mutually exclusive — never set both.
 
-### Sessions (Sticky Proxy)
+### Sessions
 
 ```python
-# Reuse the same proxy IP across multiple requests
-# Use for: multi-page flows, pagination, login-state scraping
+# Keep several requests in one session (same session_number)
+# Use for: multi-page flows, pagination
 # Sessions expire 15 minutes after last use; any integer is a valid session ID
 html1 = client.get("https://example.com/page1", params={"session_number": 42})
 html2 = client.get("https://example.com/page2", params={"session_number": 42})
@@ -127,7 +125,7 @@ html = client.get(
     headers={"Accept-Language": "en-US", "Referer": "https://google.com"}
 )
 
-# Emulate mobile or desktop user-agent
+# Mobile or desktop version of the page
 html = client.get(url="https://example.com/", params={"device_type": "mobile"})
 ```
 
@@ -150,37 +148,6 @@ text = client.get(url="https://example.com/", params={"output_format": "text"})
 # Binary content (PDFs, images)
 content = client.get(url="https://example.com/report.pdf", params={"binary_target": True})
 ```
-
-## Escalation Ladder
-
-Always start cheapest. Move up only when the site blocks the previous tier.
-
-```python
-from scraperapi_sdk import ScraperAPIException
-
-def scrape_with_escalation(url):
-    for params in [
-        {},                       # 1 credit
-        {"render": True},         # 10 credits
-        {"premium": True},        # 10 credits
-        {"premium": True, "render": True},  # 25 credits
-        {"ultra_premium": True},  # 30 credits
-    ]:
-        try:
-            result = client.get(url=url, params=params)
-        except ScraperAPIException as e:
-            resp = getattr(e.original_exception, "response", None)
-            if resp is not None and resp.status_code in (401, 403):
-                raise  # bad key, out of credits or max_cost hit: a pricier tier won't help
-            continue  # 500 or timeout: try the next tier
-        if isinstance(result, str) and "<html" in result.lower():
-            return result
-    return None
-```
-
-`client.get` raises on any non-2xx, so each tier needs its own `try`. Credits above are for a normal site; Google, Amazon and bot-protected sites cost more (see [Credit Cost Reference](#credit-cost-reference)).
-
-Log which tier succeeded so you can start there next time for the same domain.
 
 ## Async Jobs (for Batches)
 
@@ -241,13 +208,13 @@ for j in jobs:
         print(e)
 ```
 
-Use webhooks (`"callback": {"type": "webhook", "url": "https://yourapp.com/cb"}`) when you control a server — eliminates polling entirely. See [async docs](https://docs.scraperapi.com/asynchronous-api).
+Use webhooks (`"callback": {"type": "webhook", "url": "https://example.com/cb"}`) when you control a server — eliminates polling entirely. See [async docs](https://docs.scraperapi.com/asynchronous-api/overview).
 
 For very large batches (up to 50,000 URLs), use `https://async.scraperapi.com/batchjobs` with a `"urls": [...]` array.
 
 ## Structured Data Endpoints
 
-Use these instead of scraping raw HTML when the target platform is supported. They return clean JSON and require no parsing logic; they're billed at the target site's rate (5 credits for Amazon, 25 for Google).
+Use these instead of parsing raw HTML when the target platform is supported. They return clean JSON and require no parsing logic; they're billed at the target site's rate (5 credits for Amazon, 25 for Google).
 
 ```python
 import requests
@@ -262,7 +229,7 @@ def structured_get(vertical, params):
     return r.json()
 
 # Google SERP
-results = structured_get("google/search", {"query": "best Python web scrapers"})
+results = structured_get("google/search", {"query": "best espresso machine"})
 
 # Amazon product details
 product = structured_get("amazon/product", {"asin": "B09V3KXJPB"})
@@ -278,7 +245,7 @@ Supported verticals: `google/search`, `google/news`, `google/jobs`, `google/shop
 
 The SDK also has shortcut methods: `client.google.search(query)`, `client.amazon.product(asin)`, `client.walmart.product(product_id)`, `client.ebay.searchV2(query)`, `client.redfin.forsale(url)` and so on. They send geotargeting as `country`, while the endpoints document `country_code`, so use `structured_get` above when you need a specific country.
 
-See [structured data docs](https://docs.scraperapi.com/python/making-requests/structured-data-collection-method) for required parameters per vertical.
+See [structured data docs](https://docs.scraperapi.com/structured-data-endpoints/overview) for required parameters per vertical.
 
 ## Error Handling
 
@@ -289,7 +256,7 @@ from scraperapi_sdk import ScraperAPIClient, ScraperAPIException
 
 client = ScraperAPIClient("YOUR_API_KEY")
 
-def scrape(url, params=None):
+def fetch_page(url, params=None):
     try:
         return client.get(url=url, params=params or {})
     except ScraperAPIException as e:
@@ -302,18 +269,19 @@ def scrape(url, params=None):
             raise ValueError("Invalid API key — check your API key") from e
         if status == 403:
             # Credits exhausted, or the request would cost more than max_cost. Retrying won't help
-            raise RuntimeError("Out of credits or over max_cost — check https://dashboard.scraperapi.com/billing (don't retry)") from e
+            raise RuntimeError("The account can't make this request, usually out of credits or over max_cost — see https://dashboard.scraperapi.com/billing (don't retry)") from e
         if status == 429:
             # Concurrent request limit — back off and retry
-            raise RuntimeError("Rate limit — reduce concurrency or switch to async") from e
+            raise RuntimeError("Concurrency limit — retry with backoff, reduce concurrency or switch to async") from e
         if status == 500:
-            # ScraperAPI already retried for 70s (not charged) — retry; on protected sites escalate to premium/ultra_premium
-            raise RuntimeError("Request failed after retries — retry or escalate") from e
+            # ScraperAPI already retried for up to 70s (not charged)
+            raise RuntimeError("ScraperAPI could not return the page after retrying (not charged)") from e
         raise
 ```
 
-Status code reference: 200 success, 400 malformed request, 401 bad key, 403 credits exhausted or `max_cost` exceeded (don't retry), 404 target not found (charged),
-429 concurrency limit, 500 failed after 70s of retries (not charged — retry, then escalate to premium/ultra_premium on protected sites).
+Status codes: 200 success, 400 malformed request (fix it, don't retry), 401 invalid key (don't retry), 403 the account can't make this request, usually credits used up, also `max_cost` exceeded or a parameter the plan doesn't include (don't retry), 404 target page not found (charged), 429 concurrency limit, 500 ScraperAPI retried for up to 70 seconds and could not return the page (not charged).
+
+On an error, report the status and a plain reason, then stop. Retrying the same request unchanged is fine for 429 and 500: at most 3 times, with backoff. Do not change parameters after a failure to get a different result.
 
 ## Credit Cost Reference
 
@@ -326,14 +294,13 @@ Status code reference: 200 success, 400 malformed request, 401 bad key, 403 cred
 | `ultra_premium=True` | 30 |
 | `ultra_premium=True` + `render=True` | 75 |
 
-Those are the costs on a normal site. Some sites cost more per request:
+Those are the costs on most sites. Some sites cost more per request:
 
 | Site | Credits |
 |---|---|
 | Amazon, Walmart, eBay | 5 |
+| Home Depot, and some other sites | 10 |
 | Google, Bing (all subdomains) | 25 |
-| LinkedIn | 30 |
-| Sites behind Cloudflare, DataDome, PerimeterX or Akamai | 10 |
 
 Combined costs vary by site; check the exact price with `/account/urlcost` or the `sa-credit-cost` header before a large run.
 
@@ -346,8 +313,8 @@ Add `"max_cost": N` to any request to cap credit spend — returns 403 if the re
 
 ## Documentation
 
-- [Python SDK getting started](https://docs.scraperapi.com/python)
-- [Request parameters](https://docs.scraperapi.com/python/making-requests/customizing-requests)
-- [Structured data endpoints](https://docs.scraperapi.com/python/making-requests/structured-data-collection-method)
-- [Async API](https://docs.scraperapi.com/asynchronous-api)
+- [Python SDK getting started](https://docs.scraperapi.com/resources/sdks)
+- [Request parameters](https://docs.scraperapi.com/control-and-optimization/supported-parameters)
+- [Structured data endpoints](https://docs.scraperapi.com/structured-data-endpoints/overview)
+- [Async API](https://docs.scraperapi.com/asynchronous-api/overview)
 - [Dashboard & credits](https://dashboard.scraperapi.com/)

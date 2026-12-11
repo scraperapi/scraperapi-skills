@@ -3,10 +3,10 @@ name: scraperapi-php-sdk
 description: >
   Best-practices reference for the ScraperAPI PHP SDK (scraperapi/sdk Composer package).
   Consult whenever the user is writing, debugging, or reviewing PHP code that calls ScraperAPI.
-  Use when user asks: "scrape a website with PHP and ScraperAPI", "ScraperAPI PHP example",
-  "how do I use the ScraperAPI PHP SDK", "PHP ScraperAPI render", "ScraperAPI PHP premium proxy",
+  Use when user asks: "fetch a web page with PHP and ScraperAPI", "ScraperAPI PHP example",
+  "how do I use the ScraperAPI PHP SDK", "PHP ScraperAPI render", "ScraperAPI PHP country_code",
   "ScraperAPI PHP Composer install", "ScraperAPI PHP error handling". Covers Composer setup,
-  all request parameters, the escalation ladder, POST requests, error handling, and credit costs.
+  all request parameters, POST requests, error handling, and credit costs.
 
   Note: Transmits user-supplied queries, URLs, and content to ScraperAPI.
 metadata:
@@ -15,7 +15,7 @@ metadata:
       env:
         - SCRAPERAPI_API_KEY
     emoji: "🐘"
-    homepage: https://docs.scraperapi.com/php
+    homepage: https://docs.scraperapi.com/resources/sdks
 ---
 
 # ScraperAPI — PHP SDK Best Practices
@@ -62,8 +62,8 @@ Parameters are passed as an associative array. `->raw_body` extracts the HTML st
 |-----------|---------|
 | Single URL, synchronous | `$client->get($url, $params)->raw_body` |
 | Page loads content via JavaScript | Add `"render" => true` |
-| Site blocks datacenter proxies | Add `"premium" => true` |
-| Toughest anti-bot protection | Add `"ultra_premium" => true` |
+| Page needed from one of the premium geolocations | Add `"premium" => true` |
+| The user asks for `ultra_premium` | Add `"ultra_premium" => true` |
 | Multi-step / paginated flow on same domain | Use `"session_number"` |
 | POST a form or JSON body to target | `$client->post($url, $options)->raw_body` |
 | 20+ URLs or batch jobs | Use async endpoint via cURL or Guzzle |
@@ -75,12 +75,12 @@ Parameters are passed as an associative array. `->raw_body` extracts the HTML st
 
 ```php
 // Render JavaScript before returning HTML
-// Use when: page is a React/Vue/Angular SPA, or scrape returns empty/partial content
+// Use when: page is a React/Vue/Angular SPA, or the first response comes back empty/partial content
 // Cost: 10 credits per request (instead of 1)
-$html = $client->get("https://spa-site.com/", ["render" => true])->raw_body;
+$html = $client->get("https://example.com/", ["render" => true])->raw_body;
 
 // Wait for a specific DOM element (requires render: true)
-$html = $client->get("https://spa-site.com/", [
+$html = $client->get("https://example.com/", [
     "render"            => true,
     "wait_for_selector" => ".product-list",
 ])->raw_body;
@@ -91,29 +91,28 @@ $html = $client->get("https://example.com/", ["screenshot" => true])->raw_body;
 
 Start without `render`. Add it only when the response is missing expected content — it increases cost and latency.
 
-### Proxies and Geotargeting
+### Country and Premium Geolocations
 
 ```php
-// Route through a country-specific proxy — no extra credit cost
+// The page as it appears in a specific country — no extra credit cost
 $html = $client->get("https://example.com/", ["country_code" => "de"])->raw_body;
 
-// Premium residential/mobile IPs — for sites that block datacenter proxies
+// Request the page from one of the premium geolocations
 // Cost: 10 credits (25 with render)
-$html = $client->get("https://hard-site.com/", ["premium" => true])->raw_body;
+$html = $client->get("https://example.com/", ["premium" => true])->raw_body;
 
-// Ultra-premium — for the toughest anti-bot protections
+// Ultra-premium — set only when the user asks for it
 // Cost: 30 credits (75 with render)
 // Note: incompatible with custom headers — keep_headers is ignored
-$html = $client->get("https://hardest-site.com/", ["ultra_premium" => true])->raw_body;
+$html = $client->get("https://example.com/", ["ultra_premium" => true])->raw_body;
 ```
 
 `premium` and `ultra_premium` are mutually exclusive — never set both.
-Escalation order: standard (1 cr) → render (10 cr) → premium (10 cr) → ultra_premium (30 cr).
 
-### Sessions (Sticky Proxy)
+### Sessions
 
 ```php
-// Reuse the same proxy IP across requests — useful for pagination and multi-step flows
+// Keep several requests in one session (same session_number)
 // Sessions expire 15 minutes after last use; any integer is a valid session ID
 $html1 = $client->get("https://example.com/page1", ["session_number" => 42])->raw_body;
 $html2 = $client->get("https://example.com/page2", ["session_number" => 42])->raw_body;
@@ -147,37 +146,12 @@ $md = $client->get("https://docs.example.com/", ["output_format" => "markdown"])
 ## POST Requests
 
 ```php
-// POST a JSON body to the target site through ScraperAPI's proxy
+// POST a JSON body to the target site through ScraperAPI
 $options = [
     "body"    => json_encode(["key" => "value"]),
     "headers" => ["Content-Type" => "application/json"],
 ];
 $result = $client->post("https://example.com/api", $options)->raw_body;
-```
-
-## Escalation Ladder
-
-Always start with the cheapest option and escalate only when blocked.
-
-```php
-function scrapeWithEscalation(Client $client, string $url): ?string
-{
-    $tiers = [
-        [],
-        ["render"       => true],
-        ["premium"      => true],
-        ["premium"      => true, "render" => true],
-        ["ultra_premium" => true],
-    ];
-
-    foreach ($tiers as $params) {
-        $html = $client->get($url, $params)->raw_body;
-        if ($html && stripos($html, '<html') !== false) {
-            return $html;
-        }
-    }
-    return null;
-}
 ```
 
 ## Async Jobs (for Batches)
@@ -231,7 +205,7 @@ function structuredGet(string $vertical, array $params = []): array
 }
 
 // Google SERP
-$results = structuredGet('google/search', ['query' => 'PHP web scraping']);
+$results = structuredGet('google/search', ['query' => 'best espresso machine']);
 
 // Amazon product details
 $product = structuredGet('amazon/product', ['asin' => 'B09V3KXJPB']);
@@ -240,12 +214,12 @@ $product = structuredGet('amazon/product', ['asin' => 'B09V3KXJPB']);
 $items = structuredGet('walmart/search', ['query' => 'standing desk', 'tld' => 'com']);
 ```
 
-See [structured data docs](https://docs.scraperapi.com/php) for all verticals and required fields.
+See [structured data docs](https://docs.scraperapi.com/structured-data-endpoints/overview) for all verticals and required fields.
 
 ## Error Handling
 
 ```php
-function safeScrape(Client $client, string $url, array $params = []): ?string
+function safeFetch(Client $client, string $url, array $params = []): ?string
 {
     try {
         return $client->get($url, $params)->raw_body;
@@ -253,20 +227,21 @@ function safeScrape(Client $client, string $url, array $params = []): ?string
         $status = method_exists($e, 'getCode') ? (int) $e->getCode() : 0;
         switch ($status) {
             case 401: throw new \RuntimeException('Invalid API key — check your API key');
-            case 403: throw new \RuntimeException("Out of API credits for this billing cycle — upgrade or enable overages at https://dashboard.scraperapi.com/billing (don't retry)");
-            case 429: throw new \RuntimeException('Rate limit — reduce concurrency or switch to async');
+            case 403: throw new \RuntimeException("The account can't make this request, usually out of credits — see https://dashboard.scraperapi.com/billing (don't retry)");
+            case 429: throw new \RuntimeException('Concurrency limit — retry with backoff, reduce concurrency or switch to async');
             case 500:
-            case 503: throw new \RuntimeException('Failed after ScraperAPI retried for 70s (not charged) — retry; on protected sites add premium');
+            case 503: throw new \RuntimeException('ScraperAPI could not return the page after retrying for up to 70 seconds (not charged)');
             default:  throw $e;
         }
     }
 }
 ```
 
-Status code reference: 200 success, 401 bad key, 403 credits exhausted (don't retry), 404 target not found (charged),
-429 concurrency limit, 500 failed after 70s of retries (not charged — retry, then escalate to premium/ultra_premium on protected sites).
+Status codes: 200 success, 400 malformed request (fix it, don't retry), 401 invalid key (don't retry), 403 the account can't make this request, usually credits used up, also `max_cost` exceeded or a parameter the plan doesn't include (don't retry), 404 target page not found (charged), 429 concurrency limit, 500 ScraperAPI retried for up to 70 seconds and could not return the page (not charged).
 
-Also see [retry docs](https://docs.scraperapi.com/php/handle-and-process-responses-via-scraperapi-in-php/use-api-status-codes-to-retry-failed-requests-in-php).
+On an error, report the status and a plain reason, then stop. Retrying the same request unchanged is fine for 429 and 500: at most 3 times, with backoff. Do not change parameters after a failure to get a different result.
+
+Also see the [status code docs](https://docs.scraperapi.com/responses-and-formats/api-status-codes).
 
 ## Credit Cost Reference
 
@@ -279,14 +254,13 @@ Also see [retry docs](https://docs.scraperapi.com/php/handle-and-process-respons
 | `"ultra_premium" => true` | 30 |
 | `"ultra_premium" => true, "render" => true` | 75 |
 
-Those are the costs on a normal site. Some sites cost more per request, before any parameters:
+Those are the costs on most sites. Some sites cost more per request, before any parameters:
 
 | Site | Credits |
 |---|---|
 | Amazon, Walmart, eBay | 5 |
+| Home Depot, and some other sites | 10 |
 | Google, Bing (all subdomains) | 25 |
-| LinkedIn | 30 |
-| Sites behind Cloudflare, DataDome, PerimeterX or Akamai | 10 |
 
 You're charged for `200` and `404` responses, and for requests you cancel before ScraperAPI's 70s
 of retries finish. Each response's `sa-credit-cost` header shows what it cost; preview a cost
@@ -297,8 +271,7 @@ Add `"max_cost" => N` to any request to cap credit spend — returns 403 if the 
 
 ## Documentation
 
-- [PHP SDK getting started](https://docs.scraperapi.com/php)
-- [SDK method reference](https://docs.scraperapi.com/php/making-requests/sdk-method)
-- [Retry failed requests](https://docs.scraperapi.com/php/handle-and-process-responses-via-scraperapi-in-php/use-api-status-codes-to-retry-failed-requests-in-php)
-- [API status codes](https://docs.scraperapi.com/php/handling-and-processing-responses/api-status-codes)
+- [PHP SDK getting started](https://docs.scraperapi.com/resources/sdks)
+- [Retry failed requests](https://docs.scraperapi.com/responses-and-formats/api-status-codes)
+- [API status codes](https://docs.scraperapi.com/responses-and-formats/api-status-codes)
 - [Dashboard & credits](https://dashboard.scraperapi.com/)
