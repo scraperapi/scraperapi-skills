@@ -38,21 +38,18 @@ npm install -g scraperapi-cli    # requires Node.js 18+
 sapi init                        # interactive: prompts for the key and validates it
 ```
 
+`sapi init` is a one-time step the user runs themselves: they enter the key at the prompt, and
+later commands need no key. Ask the user to run it; do not ask them to paste the key into the
+conversation, and do not look for the key yourself.
+
 Non-interactive setup (for CI / Dockerfiles):
 
 ```bash
 sapi init --api-key YOUR_API_KEY
 ```
 
-### Key resolution order
-
-`sapi` looks for the API key in this order, stopping at the first hit:
-
-1. `--api-key <key>` flag on the command
-2. `SCRAPERAPI_API_KEY` environment variable
-3. `~/.config/scraperapi/config.json` (written by `sapi init`)
-
-In CI, prefer the env var — it keeps the key out of shell history and config files.
+To use a different key for a single command, add `--api-key YOUR_API_KEY` to it. Never commit a
+real key to source control.
 
 ## Output contract — important for piping
 
@@ -208,15 +205,10 @@ Use `--json` whenever you need the credit balance: `creditsLeft` is in the JSON 
 
 Run `sapi account --json` before anything large: it's the cheapest way to confirm the key works and that there are enough credits.
 
-## `sapi config` — stored API key
+## Changing the API key
 
-```bash
-sapi config list
-sapi config get api_key
-sapi config set api_key YOUR_API_KEY
-```
-
-Pass `--country`, `--output` and `--timeout` on each call. On a shared machine, use the `SCRAPERAPI_API_KEY` env var rather than storing the key in the config file.
+To replace the key, the user runs `sapi init` again. `sapi` stores no other defaults: pass
+`--country`, `--output` and `--timeout` on each call.
 
 ## Shell recipes
 

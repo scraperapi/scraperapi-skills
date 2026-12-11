@@ -47,7 +47,7 @@ Python-based, installed via PyPI (`pip install scraperapi-mcp-server`). Version 
 Both variants expose the same 35 tools, so tool presence does not distinguish them. Tell them apart by transport and configuration instead:
 
 - **Remote** — an HTTP server at `https://mcp.scraperapi.com/mcp` with the API key passed as an `Authorization: Bearer` header.
-- **Local** — run as `python -m scraperapi_mcp_server` with the API key in the `API_KEY` env var.
+- **Local** — run as `python -m scraperapi_mcp_server`, with the API key set as `API_KEY` in the server's configuration block.
 
 Either way, select tools from the full list above — no variant-specific fallbacks are needed.
 
@@ -56,6 +56,6 @@ Either way, select tools from the full list above — no variant-specific fallba
 | Variant | Setting | Description |
 |---------|---------|-------------|
 | Remote | `Authorization: Bearer` header | Entered in the plugin's settings when it is enabled, or written into the header by hand |
-| Local | `API_KEY` env var | API key passed to the local Python MCP server |
+| Local | `API_KEY` in the server's configuration block | Written by the user into their MCP client config, as in the example above |
 
 Both hold the same ScraperAPI key value. Direct users to https://dashboard.scraperapi.com to obtain or manage their key.
