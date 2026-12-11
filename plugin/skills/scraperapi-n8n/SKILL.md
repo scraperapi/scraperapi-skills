@@ -3,10 +3,10 @@ name: scraperapi-n8n
 description: >
   Generate n8n workflows that use the official ScraperAPI community node
   (n8n-nodes-scraperapi-official). Use this skill whenever the user wants to build, design,
-  automate, or scaffold an n8n workflow that scrapes the web through ScraperAPI, even when they
+  automate, or scaffold an n8n workflow that fetches web data through ScraperAPI, even when they
   don't say "skill" or "ScraperAPI node". Triggers include: "build an n8n workflow that monitors
-  Amazon prices", "create an n8n flow to scrape Google search daily", "generate an n8n JSON for a
-  crawler that hits this site", "use ScraperAPI in n8n to enrich leads", "add ScraperAPI as a tool
+  Amazon prices", "create an n8n flow that runs a Google search daily", "generate an n8n JSON for a
+  crawler that hits this site", "use ScraperAPI in n8n to look up company data", "add ScraperAPI as a tool
   to my n8n agent", "build an AI parser in n8n to extract custom fields from a site". Produces
   importable workflow JSON or a step-by-step build guide in the n8n editor, depending on how the
   user asked. Covers the api, sde, crawler, and AI Parser resources. For Zapier, use
@@ -60,7 +60,7 @@ branches. Choose based on the job:
 
 | Job | Resource | Why |
 |-----|----------|-----|
-| Scrape an arbitrary URL and get HTML/Markdown/Text/JSON | `api` | General-purpose proxy. Hand it any URL. |
+| Fetch an arbitrary URL and get HTML/Markdown/Text/JSON | `api` | General-purpose fetch. Hand it any public URL. |
 | Get clean JSON from a supported site (Amazon, Google, eBay, Walmart, Redfin) | `sde` | Pre-parsed structured data. Saves a Set/Code node for HTML parsing and is more reliable across site changes. |
 | Crawl multiple pages from one starting URL, streaming results to a webhook | `crawler` | Multi-page jobs that follow links. Returns a `jobId`; results arrive at your webhook, not as the node's output. |
 | Extract custom structured JSON from many similarly-structured pages on a site with no SDE | `aiparser` | Build a reusable AI parser once from example URLs, then apply it to any similar page. Asynchronous: create → poll status → parse. |
@@ -239,7 +239,7 @@ The `pairedItem` field tells n8n which input item each output belongs
 to. Skipping it works for linear flows, but the moment the workflow
 fans out (Loop Over Items, Merge, IF that re-converges), missing
 `pairedItem` causes downstream nodes to mismatch items — most often
-seen as "wrong row paired with wrong scrape result" in batch
+seen as "wrong row paired with wrong fetch result" in batch
 workflows. Always set it.
 
 After this node, every field from the structured payload is accessible
@@ -250,7 +250,7 @@ directly as `={{ $json.<field> }}` downstream.
 The user usually has one of these shapes in mind. Don't invent a complex
 multi-node flow when one of these covers it.
 
-### Daily monitor — scheduled scrape → diff → notify
+### Daily monitor — scheduled fetch → diff → notify
 
 ```
 Schedule Trigger → [Sheets/DB read] → Loop Over Items
@@ -299,13 +299,13 @@ If the fetch fails (offline, rate-limited, API change), fall back to
 the shape diagrammed above and the simpler single-ASIN example in
 `references/example-workflows.md`.
 
-### Webhook enrichment — on-demand lookup
+### Webhook lookup — on demand
 
 ```
 Webhook → ScraperAPI (sde or api) → Code (parse) → Respond to Webhook
 ```
 
-Useful for lead enrichment, on-demand product lookups, or as an MCP-style
+Useful for company research, on-demand product lookups, or as an MCP-style
 tool exposed to an LLM. Set the Webhook's response to "Using 'Respond to
 Webhook' node" so you can return the parsed data.
 
@@ -320,7 +320,7 @@ Webhook (the callbackUrl) → process each page → store / index
 ```
 
 The Initiate operation returns a `jobId` immediately. Pages are POSTed to
-`crawlerCallbackUrl` as they're scraped — this **must** be a different
+`crawlerCallbackUrl` as they're fetched — this **must** be a different
 workflow with a Webhook trigger, not the same workflow that initiated the
 job. Always tell the user to copy the callback workflow's webhook URL into
 `crawlerCallbackUrl` before activating.
@@ -362,7 +362,7 @@ Wiring details:
 3. Connect the ScraperAPI node into the AI Agent node via the **Tool**
    input (not the main input).
 4. Give the node a clear, action-oriented **name** ("Search the web",
-   "Scrape any URL") — the agent uses the node name as part of the
+   "Fetch any URL") — the agent uses the node name as part of the
    tool description it sees.
 
 ```json
@@ -387,7 +387,7 @@ enough to blow the agent's context budget.
 
 ScraperAPI charges credits per successful request. Generated workflows
 that loop or schedule can burn credits silently. When the workflow
-scrapes more than ~50 URLs per run or runs more than hourly, add a
+fetches more than ~50 URLs per run or runs more than hourly, add a
 note in your reply estimating the per-run and per-month cost.
 
 | Setting | Credits per request |
@@ -400,16 +400,16 @@ note in your reply estimating the per-run and per-month cost.
 | `api` + `apiUltraPremium: true` + `apiRender: true` | 75 |
 | `sde` structured endpoint | the site's rate: 5 for Amazon/Walmart/eBay, 25 for Google |
 | `aiparser` generate (`aiParserCreate`, field-adding `aiParserUpdate`) | **30,000** per additional parser (first parser per account is free) |
-| `aiparser` parse (`aiParserParse`) | standard scraping cost: 1, plus any scraper-param surcharge (e.g. render 10) |
+| `aiparser` parse (`aiParserParse`) | the cost of fetching the URL: 1 on most sites, more with request parameters (e.g. render 10) |
 
 **AI Parser is expensive to generate.** Every account gets one free parser;
 each *additional* parser costs **30,000 credits** to generate — never create
 parsers in a loop. The recurring per-URL `aiParserParse` cost is small
-(standard scraping rate), so reuse one parser across many pages.
+(the cost of fetching the URL), so reuse one parser across many pages.
 
-Those are normal-site costs. Some sites cost more per request: Amazon, Walmart
-and eBay 5, Google and Bing 25, LinkedIn 30, sites behind Cloudflare/DataDome/
-PerimeterX/Akamai 10. `200` and `404` responses are charged; failed (`500`)
+Those are the costs on most sites. Some sites cost more per request: Amazon, Walmart
+and eBay 5, Home Depot and some other sites 10, Google and Bing 25. `200` and `404`
+responses are charged; failed (`500`)
 requests are not.
 
 For full and current pricing, link to
@@ -420,7 +420,7 @@ For full and current pricing, link to
 ### Missing `=` prefix turns the expression into literal text
 
 ```json
-❌ "apiUrl": "{{ $json.url }}"            // n8n scrapes the literal string "{{ $json.url }}"
+❌ "apiUrl": "{{ $json.url }}"            // n8n fetches the literal string "{{ $json.url }}"
 ✅ "apiUrl": "={{ $json.url }}"           // resolved to the current item's url field
 ```
 
@@ -510,7 +510,7 @@ version history, and audit logs.
 | If you need … | Read |
 |---------------|------|
 | The exact field name for an SDE operation | `references/node-reference.md` |
-| A larger worked example (price monitor, lead enricher) | `references/example-workflows.md` |
+| A larger worked example (price monitor, company lookup) | `references/example-workflows.md` |
 | What a valid n8n workflow JSON looks like end-to-end | `references/workflow-json-anatomy.md` |
 
 After producing a workflow JSON, sanity-check it:

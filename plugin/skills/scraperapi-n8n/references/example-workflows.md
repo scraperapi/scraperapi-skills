@@ -6,7 +6,7 @@ Three end-to-end patterns to adapt. All import cleanly into n8n once
 
 ## 1. Daily Amazon price monitor → email if dropped
 
-Schedule daily, scrape one ASIN, compare to last run, email on drop.
+Schedule daily, fetch one ASIN, compare to last run, email on drop.
 Strip-down of the public price-drop digest template — useful when the
 user wants a working single-product version they can extend.
 
@@ -43,7 +43,7 @@ user wants a working single-product version they can extend.
       "type": "n8n-nodes-scraperapi-official.scraperApi",
       "typeVersion": 1,
       "position": [480, 300],
-      "id": "scrape-1",
+      "id": "fetch-1",
       "name": "ScraperAPI - Amazon",
       "credentials": {
         "scraperApi-Api": { "id": "REPLACE", "name": "ScraperAPI API" }
@@ -122,19 +122,19 @@ Google Shopping, with history table and HTML digest), point the user at
 the public template:
 `https://n8n.io/workflows/15609-send-daily-price-drop-digest-emails-for-amazon-walmart-and-google-via-scraperapi/`
 
-## 2. Webhook-triggered company enrichment
+## 2. Webhook-triggered company lookup
 
 POST a company name to a webhook, get back a Google search summary.
-Common building block for lead enrichment or as a tool for an AI agent.
+Common building block for company research or as a tool for an AI agent.
 
 ```json
 {
-  "name": "Enrich company via Google",
+  "name": "Look up company via Google",
   "nodes": [
     {
       "parameters": {
         "httpMethod": "POST",
-        "path": "enrich",
+        "path": "company-lookup",
         "responseMode": "responseNode"
       },
       "type": "n8n-nodes-base.webhook",
@@ -158,7 +158,7 @@ Common building block for lead enrichment or as a tool for an AI agent.
       "type": "n8n-nodes-scraperapi-official.scraperApi",
       "typeVersion": 1,
       "position": [480, 300],
-      "id": "scrape-1",
+      "id": "fetch-1",
       "name": "ScraperAPI - Google",
       "credentials": {
         "scraperApi-Api": { "id": "REPLACE", "name": "ScraperAPI API" }
@@ -202,9 +202,9 @@ Common building block for lead enrichment or as a tool for an AI agent.
 Test by POSTing to the webhook URL:
 
 ```bash
-curl -X POST https://your-n8n/webhook/enrich \
+curl -X POST https://your-n8n/webhook/company-lookup \
   -H 'content-type: application/json' \
-  -d '{"company":"Anthropic"}'
+  -d '{"company":"Example Corp"}'
 ```
 
 ## 3. AI Parser — create a reusable parser, then extract
@@ -342,7 +342,7 @@ parser reports `FINISHED`. Extracted data lands under
 `response.body.result` on the `Parse a URL` node. Reuse the same parser id
 across many pages: the first parser per account is free but each additional
 one costs **30,000 credits** to generate, whereas each `aiParserParse` call is
-only the standard scraping cost (1 credit, more if you enable render/premium).
+only the cost of fetching the URL (1 credit on most sites, more if you enable render/premium).
 So generate once and parse many — never create parsers in a loop.
 
 ## Notes when adapting
@@ -354,7 +354,7 @@ So generate once and parse many — never create parsers in a loop.
   executions within the same workflow. It's the fastest way to track
   "last seen" values without an external store, but it's tied to the
   workflow — exporting/importing resets it.
-- For the enrichment example, the field name `organic_results` comes
+- For the company lookup example, the field name `organic_results` comes
   from the Google Search SDE response. Other verticals use different
   field names — log one execution and inspect the JSON before writing
   Code-node logic.

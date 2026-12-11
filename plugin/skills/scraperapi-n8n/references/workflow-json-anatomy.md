@@ -119,7 +119,7 @@ These are the ones a ScraperAPI workflow almost always pairs with.
 {
   "parameters": {
     "httpMethod": "POST",
-    "path": "scrape",
+    "path": "fetch",
     "responseMode": "responseNode"
   },
   "type": "n8n-nodes-base.webhook",
