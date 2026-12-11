@@ -3,10 +3,10 @@ name: scraperapi-java-sdk
 description: >
   Best-practices reference for the ScraperAPI Java SDK (com.scraperapi:sdk Maven artifact).
   Consult whenever the user is writing, debugging, or reviewing Java code that calls ScraperAPI.
-  Use when user asks: "scrape a website with Java and ScraperAPI", "ScraperAPI Java example",
+  Use when user asks: "fetch a web page with Java and ScraperAPI", "ScraperAPI Java example",
   "how do I add ScraperAPI to my Maven project", "Java ScraperAPI render", "ScraperAPI Java fluent API",
-  "ScraperAPI Java premium proxy", "ScraperAPI Java error handling", "ScraperAPI Java retry".
-  Covers Maven/Gradle setup, the fluent builder API, all request parameters, the escalation ladder,
+  "ScraperAPI Java country_code", "ScraperAPI Java error handling", "ScraperAPI Java retry".
+  Covers Maven/Gradle setup, the fluent builder API, all request parameters,
   async jobs, structured data calls, error handling, and credit costs.
 
   Note: Transmits user-supplied queries, URLs, and content to ScraperAPI.
@@ -16,7 +16,7 @@ metadata:
       env:
         - SCRAPERAPI_API_KEY
     emoji: "☕"
-    homepage: https://docs.scraperapi.com/java
+    homepage: https://docs.scraperapi.com/resources/sdks
 ---
 
 # ScraperAPI — Java SDK Best Practices
@@ -82,8 +82,8 @@ String html = client.get("https://example.com/")
 |-----------|---------|
 | Single URL, synchronous | `client.get(url).<params>.timeout(75_000).result()` |
 | Page loads content via JavaScript | Chain `.render(true)` |
-| Site blocks datacenter proxies | Chain `.premium(true)` |
-| Toughest anti-bot protection | `apiGet` with `ultra_premium=true` (not in the SDK) |
+| Page needed from one of the premium geolocations | Chain `.premium(true)` |
+| The user asks for `ultra_premium` | `apiGet` with `ultra_premium=true` (not in the SDK) |
 | Wait for an element, Markdown output, cost cap | `apiGet` with `wait_for_selector`, `output_format`, `max_cost` (not in the SDK) |
 | You need the status code | `apiGet` |
 | Multi-step / paginated flow on same domain | Chain `.session_number("42")` |
@@ -96,33 +96,32 @@ String html = client.get("https://example.com/")
 
 ```java
 // Render JavaScript before returning HTML
-// Use when: page is a React/Vue/Angular SPA, or initial scrape returns empty content
+// Use when: page is a React/Vue/Angular SPA, or the first response comes back empty content
 // Cost: 10 credits per request (instead of 1)
-String html = client.get("https://spa-site.com/").render(true).timeout(75_000).result();
+String html = client.get("https://example.com/").render(true).timeout(75_000).result();
 ```
 
 Don't call `.render(true)` by default — try without it first. It adds cost and latency.
 To wait for a DOM element, use `apiGet` with `render=true` and `wait_for_selector`.
 
-### Proxies and Geotargeting
+### Country and Premium Geolocations
 
 ```java
-// Route through a country-specific proxy — no extra credit cost
+// The page as it appears in a specific country — no extra credit cost
 String html = client.get("https://example.com/").country_code("gb").timeout(75_000).result();
 
-// Premium residential/mobile IPs — for sites that block datacenter proxies
+// Request the page from one of the premium geolocations
 // Cost: 10 credits (25 with render)
-String html = client.get("https://hard-site.com/").premium(true).timeout(75_000).result();
+String html = client.get("https://example.com/").premium(true).timeout(75_000).result();
 ```
 
-For the toughest anti-bot protections, use `ultra_premium=true` through `apiGet` (30 credits, 75 with render).
+`ultra_premium=true` is only available through `apiGet`; set it only when the user asks for it (30 credits, 75 with render).
 `premium` and `ultra_premium` are mutually exclusive — never set both. `ultra_premium` ignores custom headers.
-Escalation order: standard (1 cr) → render (10 cr) → premium (10 cr) → ultra_premium (30 cr).
 
-### Sessions (Sticky Proxy)
+### Sessions
 
 ```java
-// Reuse the same proxy IP across requests — useful for pagination and multi-step flows
+// Keep several requests in one session (same session_number)
 // Sessions expire 15 minutes after last use. The SDK takes the session ID as a String.
 String page1 = client.get("https://example.com/page1").session_number("42").timeout(75_000).result();
 String page2 = client.get("https://example.com/page2").session_number("42").timeout(75_000).result();
@@ -156,7 +155,7 @@ String result = client.post("https://example.com/api")
 
 ## Parameters the SDK Doesn't Have
 
-Call the API directly with `java.net.http`. This helper URL-encodes every value and returns the whole response, so you can check the status code. The structured, error-handling and escalation samples below reuse it.
+Call the API directly with `java.net.http`. This helper URL-encodes every value and returns the whole response, so you can check the status code. The structured and error-handling samples below reuse it.
 
 ```java
 import java.net.URI;
@@ -185,44 +184,15 @@ public static HttpResponse<String> apiGet(String path, Map<String, String> param
 }
 
 // Ultra-premium
-HttpResponse<String> resp = apiGet("", Map.of("url", "https://hardest-site.com/", "ultra_premium", "true"));
+HttpResponse<String> resp = apiGet("", Map.of("url", "https://example.com/", "ultra_premium", "true"));
 
 // Render and wait for an element, then return Markdown, never spending more than 10 credits
 HttpResponse<String> resp = apiGet("", Map.of(
-    "url", "https://spa-site.com/",
+    "url", "https://example.com/",
     "render", "true",
     "wait_for_selector", ".product-list",
     "output_format", "markdown",
     "max_cost", "10"));
-```
-
-## Escalation Ladder
-
-Always start cheapest. Escalate only when the site blocks the previous tier. The SDK hides the status code, so check the body; the last tier goes through `apiGet` because the SDK has no `ultra_premium`.
-
-```java
-import com.scraperapi.ScraperApiClient;
-import com.scraperapi.ScraperApiRequest;
-import kong.unirest.UnirestException;
-import java.util.function.Supplier;
-
-public static String scrapeWithEscalation(ScraperApiClient client, String url) throws Exception {
-    List<Supplier<ScraperApiRequest>> tiers = Arrays.asList(
-        () -> client.get(url),                              // 1 credit
-        () -> client.get(url).render(true),                 // 10 credits
-        () -> client.get(url).premium(true),                // 10 credits
-        () -> client.get(url).premium(true).render(true));  // 25 credits
-    for (Supplier<ScraperApiRequest> tier : tiers) {
-        try {
-            String html = tier.get().timeout(75_000).result();
-            if (html != null && html.toLowerCase().contains("<html")) return html;
-        } catch (UnirestException e) {
-            // Timeout or connection error: try the next tier
-        }
-    }
-    HttpResponse<String> resp = apiGet("", Map.of("url", url, "ultra_premium", "true")); // 30 credits
-    return resp.statusCode() == 200 ? resp.body() : null;
-}
 ```
 
 ## Async Jobs (for Batches)
@@ -270,7 +240,7 @@ public static String pollJob(Map<String, Object> job, int maxWaitSec) throws Exc
 
 ## Structured Data Endpoints
 
-For supported platforms, use structured endpoints instead of raw HTML scraping.
+For supported platforms, use structured endpoints instead of parsing raw HTML.
 
 ```java
 public static String structuredGet(String vertical, Map<String, String> params) throws Exception {
@@ -281,7 +251,7 @@ public static String structuredGet(String vertical, Map<String, String> params) 
 }
 
 // Google SERP
-String serp = structuredGet("google/search", Map.of("query", "java web scraping"));
+String serp = structuredGet("google/search", Map.of("query", "best espresso machine"));
 
 // Amazon product
 String product = structuredGet("amazon/product", Map.of("asin", "B09V3KXJPB"));
@@ -296,24 +266,25 @@ String items = structuredGet("walmart/search", Map.of("query", "standing desk", 
 an ordinary `String`. When you need to react to errors, use `apiGet` and switch on the status:
 
 ```java
-public static String safeScrape(String url) throws Exception {
+public static String safeFetch(String url) throws Exception {
     HttpResponse<String> resp = apiGet("", Map.of("url", url));
     switch (resp.statusCode()) {
         case 200: return resp.body();
         case 401: throw new IllegalStateException("Invalid API key — check your API key");
-        case 403: throw new IllegalStateException("Out of API credits for this billing cycle — upgrade or enable overages at https://dashboard.scraperapi.com/billing (don't retry)");
-        case 429: throw new RuntimeException("Rate limit — reduce concurrency or use async");
+        case 403: throw new IllegalStateException("The account can't make this request, usually out of credits — see https://dashboard.scraperapi.com/billing (don't retry)");
+        case 429: throw new RuntimeException("Concurrency limit — retry with backoff, reduce concurrency or use async");
         case 500: case 503:
-            throw new RuntimeException("Failed after ScraperAPI retried for 70s (not charged) — retry; on protected sites add premium/ultra_premium");
-        default: throw new RuntimeException("Scrape failed with HTTP " + resp.statusCode() + ": " + url);
+            throw new RuntimeException("ScraperAPI could not return the page after retrying for up to 70 seconds (not charged)");
+        default: throw new RuntimeException("Request failed with HTTP " + resp.statusCode() + ": " + url);
     }
 }
 ```
 
 `HTTP.send` throws `java.net.http.HttpTimeoutException` if no response arrives within 75 seconds.
 
-Status codes: 200 success, 401 bad key, 403 credits exhausted (don't retry), 404 target not found (charged),
-429 concurrency limit, 500 failed after 70s of retries (not charged — retry, then escalate to premium/ultra_premium on protected sites).
+Status codes: 200 success, 400 malformed request (fix it, don't retry), 401 invalid key (don't retry), 403 the account can't make this request, usually credits used up, also `max_cost` exceeded or a parameter the plan doesn't include (don't retry), 404 target page not found (charged), 429 concurrency limit, 500 ScraperAPI retried for up to 70 seconds and could not return the page (not charged).
+
+On an error, report the status and a plain reason, then stop. Retrying the same request unchanged is fine for 429 and 500: at most 3 times, with backoff. Do not change parameters after a failure to get a different result.
 
 ## Credit Cost Reference
 
@@ -326,14 +297,13 @@ Status codes: 200 success, 401 bad key, 403 credits exhausted (don't retry), 404
 | `ultra_premium=true` (`apiGet`) | 30 |
 | `ultra_premium=true&render=true` (`apiGet`) | 75 |
 
-Those are the costs on a normal site. Some sites cost more per request, before any parameters:
+Those are the costs on most sites. Some sites cost more per request, before any parameters:
 
 | Site | Credits |
 |---|---|
 | Amazon, Walmart, eBay | 5 |
+| Home Depot, and some other sites | 10 |
 | Google, Bing (all subdomains) | 25 |
-| LinkedIn | 30 |
-| Sites behind Cloudflare, DataDome, PerimeterX or Akamai | 10 |
 
 You're charged for `200` and `404` responses, and for requests you cancel before ScraperAPI's 70s
 of retries finish. Each response's `sa-credit-cost` header shows what it cost; preview a cost
@@ -342,10 +312,9 @@ without spending credits with `GET https://api.scraperapi.com/account/urlcost?ap
 
 ## Documentation
 
-- [Java SDK getting started](https://docs.scraperapi.com/java)
-- [SDK method reference](https://docs.scraperapi.com/java/making-requests/sdk-method)
-- [JavaScript rendering](https://docs.scraperapi.com/java/making-requests/customizing-requests/rendering-javascript)
-- [Premium proxy pools](https://docs.scraperapi.com/java/making-requests/customizing-requests/premium-residential-mobile-proxy-pools)
-- [Autoparse / JSON response](https://docs.scraperapi.com/java/handling-and-processing-responses/output-formats/json-response-autoparse)
-- [Callbacks (async)](https://docs.scraperapi.com/java/making-requests/async-requests-method/callbacks)
+- [Java SDK getting started](https://docs.scraperapi.com/resources/sdks)
+- [JavaScript rendering](https://docs.scraperapi.com/javascript-rendering/overview)
+- [Premium geolocations](https://docs.scraperapi.com/control-and-optimization/geotargeting/premium-geo)
+- [Autoparse / JSON response](https://docs.scraperapi.com/responses-and-formats/output-formats/json-response-autoparse)
+- [Callbacks (async)](https://docs.scraperapi.com/asynchronous-api/callbacks-and-api-params)
 - [Dashboard & credits](https://dashboard.scraperapi.com/)

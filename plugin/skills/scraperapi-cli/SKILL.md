@@ -2,13 +2,13 @@
 name: scraperapi-cli
 description: >
   Reference for the official ScraperAPI command-line tool (`sapi`, package `scraperapi-cli`). Use
-  this skill whenever the user wants to scrape, run async jobs, fetch structured data or check
-  credits from a terminal or shell script. Trigger on: "scrape this URL from the terminal", "use
+  this skill whenever the user wants to fetch a page, run async jobs, get structured data or check
+  credits from a terminal or shell script. Trigger on: "fetch this URL from the terminal", "use
   sapi to fetch X", "ScraperAPI CLI", "ScraperAPI from bash", "sapi scrape", "sapi jobs", "pipe
-  ScraperAPI into jq", "scrape from a Makefile / cron / CI", "check my ScraperAPI credits from the
-  command line", "scrape 10000 URLs from a file". Covers install, auth, commands, JSON and piping
-  behaviour, cost checks and shell recipes. Not for writing scraper code: for a new scraper script use scraperapi-scraper-builder,
-  and for code that calls ScraperAPI use the language's SDK skill.
+  ScraperAPI into jq", "fetch pages from a Makefile / cron / CI", "check my ScraperAPI credits from
+  the command line", "fetch 10000 URLs from a file". Covers install, auth, commands, JSON and piping
+  behaviour, cost checks and shell recipes. Not for writing application code: for a new extraction
+  script use scraperapi-scraper-builder, and for code that calls ScraperAPI use the language's SDK skill.
 
   Note: Transmits user-supplied queries, URLs, and content to ScraperAPI.
 metadata:
@@ -25,9 +25,9 @@ metadata:
 `sapi` is the official ScraperAPI command-line tool. It is the right choice when:
 
 - The user is already in a terminal and wants a result *now* without writing a script.
-- A scrape is part of a shell pipeline (`sapi … | jq …`, `xargs`, `make`, GitHub Actions).
+- A fetch is part of a shell pipeline (`sapi … | jq …`, `xargs`, `make`, GitHub Actions).
 - A one-off scheduled task (cron, launchd, systemd timer) needs to hit ScraperAPI without a project setup.
-- The user is exploring — testing whether `--render` or `--premium` unblocks a target before committing the choice to code.
+- The user is exploring — looking at what a page returns with `--render` or a `--country` before committing the choice to code.
 
 If the user is writing application code in Python, Node, PHP, Ruby, or Java, point them at the matching SDK skill instead — the CLI is for shells, not application logic.
 
@@ -81,22 +81,23 @@ The workhorse command. Returns the page body to stdout.
 sapi scrape https://example.com
 sapi scrape https://example.com --render                       # 10 credits, JS rendering
 sapi scrape https://example.com --render --wait-for "#main"    # wait for selector
-sapi scrape https://example.com --country uk                   # geotarget UK
-sapi scrape https://example.com --premium                      # 10 credits, residential proxies
-sapi scrape https://example.com --ultra-premium                # 30 credits, hardest sites
+sapi scrape https://example.com --country uk                   # the page as it appears in the UK
+sapi scrape https://example.com --premium                      # 10 credits, premium geolocations
+sapi scrape https://example.com --ultra-premium                # 30 credits, only when the user asks for it
 sapi scrape https://example.com --autoparse --json             # structured JSON for supported sites
 sapi scrape https://example.com --screenshot --json            # PNG (10 credits) returned as base64 in JSON
 sapi scrape https://example.com --async                        # submit as async job, prints jobId
 ```
 
-### Escalation ladder
+### Choosing flags
 
-Always start at the cheapest option and only escalate when a request fails:
+Choose flags on the first request, for the content you need. Don't add flags after a failed request to get a different result.
 
-1. Default (1 credit on a normal site; 5 on Amazon/Walmart/eBay, 25 on Google, 30 on LinkedIn, 10 behind Cloudflare and similar). If 200 → done.
-2. `--render` if the page loads content via JavaScript (SPA, hydrated tables, infinite scroll). 10 credits.
-3. `--premium` if the request fails with 500 or returns a block page from datacenter IPs. 10 credits.
-4. `--ultra-premium` only for the hardest anti-bot sites (Cloudflare Turnstile, sophisticated fingerprinting). 30 credits.
+- No flags: 1 credit on most sites (5 on Amazon/Walmart/eBay, 10 on Home Depot and some other sites, 25 on Google).
+- `--render` if the page builds its content with JavaScript (SPA, hydrated tables, infinite scroll). 10 credits.
+- `--country <cc>` for the page as it appears in a specific country. No extra cost.
+- `--device mobile` or `desktop` for that version of the page. No extra cost.
+- `--premium` for a page requested from one of the premium geolocations. 10 credits.
 
 Combining flags costs more than either alone: `--render --premium` is 25 credits, `--render --ultra-premium` is 75. `200` and `404` responses are charged; failed (`500`) ones are not.
 
@@ -104,15 +105,15 @@ Combining flags costs more than either alone: `--render --premium` is 25 credits
 
 | Flag | Description | Credits |
 |------|-------------|---------|
-| `--render` | JavaScript rendering | 10 |
-| `--premium` | Residential proxies | 10 (25 with `--render`) |
-| `--ultra-premium` | Advanced anti-bot bypass | 30 (75 with `--render`) |
+| `--render` | For pages that build their content with JavaScript | 10 |
+| `--premium` | Request the page from one of the premium geolocations | 10 (25 with `--render`) |
+| `--ultra-premium` | Set only when the user asks for it | 30 (75 with `--render`) |
 | `--screenshot` | PNG screenshot (base64 in JSON mode) | 10 |
 | `--autoparse` | Auto-parsed JSON for supported sites | — |
 | `--country <cc>` | Country code (e.g. `us`, `uk`, `de`). The UK is `uk`, not `gb` | — |
-| `--device <type>` | `mobile` or `desktop` user-agent | — |
+| `--device <type>` | `mobile` or `desktop` version of the page | — |
 | `--output <fmt>` | `html`, `markdown`, `text`, `json`, `csv` | — |
-| `--session <n>` | Sticky session number (reuse IP) | — |
+| `--session <n>` | Session number, to keep several requests in one session | — |
 | `--wait-for <sel>` | CSS selector to wait for (needs `--render`) | — |
 | `--timeout <sec>` | Request timeout (default 70). Only `scrape` has this flag | — |
 | `--async` | Submit as async job, print job ID, exit | — |
@@ -131,7 +132,7 @@ sapi cost https://example.com --render --json | jq .credits
 
 Use `--json` (or pipe the output) and read `.credits`. Accepts the same parameter flags as `sapi scrape` except `--async` and `--timeout`. Useful as a pre-flight check before running an expensive batch — wire it into a script when you want to fail fast if a chosen flag combination is more expensive than expected.
 
-## `sapi jobs` — async scraping
+## `sapi jobs` — async jobs
 
 Use async for batches, slow targets, or fire-and-forget work.
 
@@ -172,7 +173,7 @@ jq -s '[.[] | select(.status=="finished") | .response.body]' batch-results.ndjso
 
 ## `sapi structured` — pre-parsed JSON for supported sites
 
-For Amazon and Google searches, prefer `structured` over scraping and parsing HTML. The endpoints return clean, schema-stable JSON.
+For Amazon and Google searches, prefer `structured` over fetching and parsing HTML. The endpoints return parsed JSON.
 
 ```bash
 sapi structured amazon search "wireless headphones"
@@ -219,7 +220,7 @@ Pass `--country`, `--output` and `--timeout` on each call. On a shared machine, 
 
 ## Shell recipes
 
-### Scrape, extract a title with `pup`, append to CSV
+### Fetch a page, extract a title with `pup`, append to CSV
 
 ```bash
 URL="https://example.com"
@@ -235,7 +236,7 @@ echo "$URL,$TITLE" >> titles.csv
   | jq -c '.body | fromjson | {ts: now, price: .pricing}' >> ~/prices.ndjson
 ```
 
-### Parallel scrape with `xargs`
+### Parallel fetch with `xargs`
 
 ```bash
 # Run 5 in parallel; --json puts one record per line (no prompts to worry about).
@@ -246,7 +247,7 @@ Above ~100 URLs prefer the async [batch pipeline](#batch-pipeline) over this —
 
 ### Fail-loud in CI
 
-`sapi` exits non-zero on any error (2 when credits are exhausted, 1 otherwise), so `set -e` works as expected:
+`sapi` exits non-zero on any error, so `set -e` works as expected:
 
 ```bash
 set -euo pipefail
@@ -254,22 +255,12 @@ sapi account --json | jq -e '.creditsLeft > 1000'         # fails the build if l
 sapi scrape "$URL" --output markdown > page.md
 ```
 
-### Escalate on block
-
-```bash
-sapi scrape "$URL" --output html > out.html \
-  || sapi scrape "$URL" --render --output html > out.html \
-  || sapi scrape "$URL" --premium --output html > out.html
-```
-
-Cheap → expensive, only paying for the next tier when the previous one fails. `--output html` keeps raw HTML in each redirect — without it the non-TTY rule would wrap the body in JSON.
-
 ## When NOT to reach for `sapi`
 
 - **Inside application code** (Python, Node, PHP, Ruby, Java) — use the matching SDK skill; shelling out to a CLI is brittle.
 - **Tight loops over thousands of URLs in a shell script** — use async jobs (the [batch pipeline](#batch-pipeline), or the Async API's batch endpoint via the scraperapi-async skill) so ScraperAPI handles concurrency and retries.
 - **Long-running scheduled projects with webhook delivery** — DataPipeline, configured in the dashboard (scraperapi-datapipeline skill).
-- **Whole-site crawls** — the Crawler API (scraperapi-crawler skill), or build the URL list from a sitemap or a Google `site:` search and scrape it with the [batch pipeline](#batch-pipeline).
+- **Whole-site crawls** — the Crawler API (scraperapi-crawler skill), or build the URL list from a sitemap or a Google `site:` search and fetch it with the [batch pipeline](#batch-pipeline).
 - **Managing API keys** — the [ScraperAPI dashboard](https://dashboard.scraperapi.com/).
 
 ## Troubleshooting
@@ -277,10 +268,10 @@ Cheap → expensive, only paying for the next tier when the previous one fails. 
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
 | `command not found: sapi` | Not installed, or `npm` global bin not on `$PATH` | `npm install -g scraperapi-cli`; check `npm config get prefix` |
-| `401 Invalid API key` | Key missing or wrong | Run `sapi account` to confirm; re-run `sapi init` |
-| `500` on a public page | ScraperAPI retried for 70s and still got blocked (not charged) | Retry with `--premium`, then `--ultra-premium` |
-| `403`, exit code 2 | Credits exhausted for this billing cycle | Check `sapi account --json`; upgrade or enable overages at https://dashboard.scraperapi.com/billing |
-| `429` from `sapi` | Hit concurrent request limit | Switch to the async [batch pipeline](#batch-pipeline) or lower the `xargs -P` cap |
+| `401 Invalid API key` | Key missing or wrong | Do not retry with the same key; ask the user for it, then re-run `sapi init` |
+| `500` on a public page | ScraperAPI retried for up to 70 seconds and could not return the page (not charged) | Retry the same command with backoff, up to 3 times. If it still fails, report that the site could not be fetched and stop |
+| `403` | The account can't make this request: usually credits are used up; also when the plan doesn't include a flag | Do not retry. Check `sapi account --json` and report the message; for credits, upgrade or enable overages at https://dashboard.scraperapi.com/billing |
+| `429` from `sapi` | Hit concurrent request limit | Retry with backoff; switch to the async [batch pipeline](#batch-pipeline) or lower the `xargs -P` cap |
 | Script hangs forever | `sapi jobs get` polls with no time limit | Use `--no-poll` in a loop with a deadline (see the batch pipeline above) |
 | `sapi scrape` times out | Target is slow; default timeout is 70s | `--timeout 120`, or use `--async`. Other commands have no `--timeout` |
 | Output is JSON instead of HTML | stdout is piped → auto-JSON | Force with `--output html` if you want raw HTML in a pipe |

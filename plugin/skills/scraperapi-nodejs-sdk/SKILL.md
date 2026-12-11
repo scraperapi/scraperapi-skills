@@ -8,7 +8,7 @@ description: >
   "ScraperAPI POST request JavaScript", "Node.js ScraperAPI render", "ScraperAPI account info
   Node". Covers CommonJS and ESM imports, Promises and async/await, all request parameters,
   POST/PUT requests, account info, error handling, and credit costs. To write a complete new
-  scraper from scratch, use scraperapi-scraper-builder; for the Async Jobs API in depth (batches,
+  extraction script from scratch, use scraperapi-scraper-builder; for the Async Jobs API in depth (batches,
   webhooks), use scraperapi-async.
 
   Note: Transmits user-supplied queries, URLs, and content to ScraperAPI.
@@ -18,7 +18,7 @@ metadata:
       env:
         - SCRAPERAPI_API_KEY
     emoji: "🟩"
-    homepage: https://docs.scraperapi.com/nodejs
+    homepage: https://docs.scraperapi.com/resources/sdks
 ---
 
 # ScraperAPI — Node.js SDK Best Practices
@@ -46,9 +46,9 @@ Replace `YOUR_API_KEY` with your key from https://dashboard.scraperapi.com. Neve
 |-----------|---------|
 | Single URL, result needed now | `scraperapiClient.get(url)` |
 | 20+ URLs or batch work | Async Jobs API — `fetch/axios` to `async.scraperapi.com/jobs` |
-| Supported platform (Amazon, Google, Walmart, eBay, Redfin) | Structured Data endpoint — `api.scraperapi.com/structured/<vertical>` |
+| Supported platform (Amazon, Google, Walmart, eBay, Home Depot, Redfin) | Structured Data endpoint — `api.scraperapi.com/structured/<vertical>` |
 | Page loads content via JavaScript | `.get(url, { render: true })` |
-| Site blocks datacenter proxies | `.get(url, { premium: true })` |
+| Page needed from one of the premium geolocations | `.get(url, { premium: true })` |
 | Need to POST a form or JSON body to the target | `.post(url, options)` |
 
 ## Basic Usage
@@ -94,12 +94,12 @@ const res = await scraperapiClient.put('https://example.com/resource', {
 
 ```js
 // Render JavaScript before returning HTML
-// Use when: page uses React/Vue/Angular, or initial scrape returns empty content
+// Use when: page uses React/Vue/Angular, or the first response comes back empty content
 // Cost: 10 credits per request (instead of 1)
-const res = await scraperapiClient.get('https://spa-site.com/', { render: true });
+const res = await scraperapiClient.get('https://example.com/', { render: true });
 
 // Wait for a specific element before capturing (requires render: true)
-const res = await scraperapiClient.get('https://spa-site.com/', {
+const res = await scraperapiClient.get('https://example.com/', {
   render: true,
   wait_for_selector: '.product-list',
 });
@@ -110,29 +110,28 @@ const res = await scraperapiClient.get('https://example.com/', { screenshot: tru
 
 Start without `render: true`. Add it only when the response is missing expected content.
 
-### Proxies and Geotargeting
+### Country and Premium Geolocations
 
 ```js
-// Route through a specific country — no extra credit cost
+// The page as it appears in a specific country — no extra credit cost
 const res = await scraperapiClient.get('https://example.com/', { country_code: 'gb' });
 
-// Premium residential/mobile proxies
+// Request the page from one of the premium geolocations
 // Cost: 10 credits (25 with render: true)
-const res = await scraperapiClient.get('https://hard-site.com/', { premium: true });
+const res = await scraperapiClient.get('https://example.com/', { premium: true });
 
-// Ultra-premium — for the toughest anti-bot protections
+// Ultra-premium — set only when the user asks for it
 // Cost: 30 credits (75 with render: true)
 // Incompatible with custom headers — keep_headers is ignored when ultra_premium is set
-const res = await scraperapiClient.get('https://hardest-site.com/', { ultra_premium: true });
+const res = await scraperapiClient.get('https://example.com/', { ultra_premium: true });
 ```
 
 `premium` and `ultra_premium` are mutually exclusive — never set both.
-Escalation order: standard (1 cr) → render (10 cr) → premium (10 cr) → premium+render (25 cr) → ultra_premium (30 cr).
 
-### Sessions (Sticky Proxy)
+### Sessions
 
 ```js
-// Reuse the same proxy IP across requests (same session_number = same IP)
+// Keep several requests in one session (same session_number)
 // Sessions expire 15 minutes after last use
 const page1 = await scraperapiClient.get('https://example.com/page1', { session_number: 42 });
 const page2 = await scraperapiClient.get('https://example.com/page2', { session_number: 42 });
@@ -150,7 +149,7 @@ const res = await scraperapiClient.get('https://example.com/', {
   headers: { 'Accept-Language': 'en-US', 'Referer': 'https://google.com' },
 });
 
-// Emulate mobile or desktop browser
+// Mobile or desktop version of the page
 const res = await scraperapiClient.get('https://example.com/', { device_type: 'mobile' });
 ```
 
@@ -176,29 +175,6 @@ console.log(account);
 ```
 
 Use this to monitor credit consumption and concurrency limits programmatically.
-
-## Escalation Ladder
-
-```js
-async function scrapeWithEscalation(url) {
-  const tiers = [
-    {},                                    // 1 credit
-    { render: true },                      // 10 credits
-    { premium: true },                     // 10 credits
-    { premium: true, render: true },       // 25 credits
-    { ultra_premium: true },               // 30 credits
-  ];
-  for (const params of tiers) {
-    const res = await scraperapiClient.get(url, params);
-    // bad key, out of credits or max_cost hit: a pricier tier won't help
-    if (res.statusCode === 401 || res.statusCode === 403) throw new Error(`ScraperAPI ${res.statusCode}: ${res.body}`);
-    if (res.statusCode === 200 && res.body.includes('<html')) return res.body;
-  }
-  return null;
-}
-```
-
-Credits above are for a normal site; Google, Amazon and bot-protected sites cost more (see [Credit Cost Reference](#credit-cost-reference)).
 
 ## Async Jobs (for Batches)
 
@@ -250,7 +226,7 @@ async function structuredGet(vertical, params) {
 }
 
 // Google SERP
-const serp = await structuredGet('google/search', { query: 'javascript scraping' });
+const serp = await structuredGet('google/search', { query: 'best espresso machine' });
 
 // Amazon product
 const product = await structuredGet('amazon/product', { asin: 'B09V3KXJPB' });
@@ -259,7 +235,7 @@ const product = await structuredGet('amazon/product', { asin: 'B09V3KXJPB' });
 const items = await structuredGet('walmart/search', { query: 'standing desk' });
 ```
 
-See [structured data docs](https://docs.scraperapi.com/nodejs) for all verticals and required fields.
+See [structured data docs](https://docs.scraperapi.com/structured-data-endpoints/overview) for all verticals and required fields.
 
 ## Error Handling
 
@@ -269,22 +245,23 @@ The SDK only rejects on network errors (DNS, connection reset). HTTP errors from
 const withTimeout = (p, ms = 75_000) =>
   Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out')), ms))]);
 
-async function safeScrape(url, params = {}) {
+async function safeFetch(url, params = {}) {
   const res = await withTimeout(scraperapiClient.get(url, params)); // rejects on network error or timeout
   const { statusCode, body } = res;
   if (statusCode === 200 || statusCode === 404) return res; // 404 is the target's answer (charged)
   if (statusCode === 401) throw new Error('Invalid API key — check your API key');
-  if (statusCode === 403) throw new Error("Out of credits or over max_cost — check https://dashboard.scraperapi.com/billing (don't retry)");
-  if (statusCode === 429) throw new Error('Rate limit — reduce concurrency or switch to async');
-  if (statusCode === 500) throw new Error('Failed after ScraperAPI retried for 70s (not charged) — retry; on protected sites add premium or ultra_premium');
+  if (statusCode === 403) throw new Error("The account can't make this request, usually out of credits or over max_cost — see https://dashboard.scraperapi.com/billing (don't retry)");
+  if (statusCode === 429) throw new Error('Concurrency limit — retry with backoff, reduce concurrency or switch to async');
+  if (statusCode === 500) throw new Error('ScraperAPI could not return the page after retrying for up to 70 seconds (not charged)');
   throw new Error(`ScraperAPI ${statusCode}: ${body.slice(0, 200)}`);
 }
 ```
 
 `Promise.race` stops waiting but doesn't cancel the underlying request.
 
-Status codes: 200 success, 400 malformed request, 401 bad key, 403 credits exhausted or `max_cost` exceeded (don't retry), 404 not found (target, charged),
-429 concurrency limit, 500 failed after 70s of retries (not charged — retry, then escalate to premium/ultra_premium on protected sites).
+Status codes: 200 success, 400 malformed request (fix it, don't retry), 401 invalid key (don't retry), 403 the account can't make this request, usually credits used up, also `max_cost` exceeded or a parameter the plan doesn't include (don't retry), 404 target page not found (charged), 429 concurrency limit, 500 ScraperAPI retried for up to 70 seconds and could not return the page (not charged).
+
+On an error, report the status and a plain reason, then stop. Retrying the same request unchanged is fine for 429 and 500: at most 3 times, with backoff. Do not change parameters after a failure to get a different result.
 
 ## Credit Cost Reference
 
@@ -297,14 +274,13 @@ Status codes: 200 success, 400 malformed request, 401 bad key, 403 credits exhau
 | `ultra_premium: true` | 30 |
 | `ultra_premium: true` + `render: true` | 75 |
 
-Those are the costs on a normal site. Some sites cost more per request:
+Those are the costs on most sites. Some sites cost more per request:
 
 | Site | Credits |
 |---|---|
 | Amazon, Walmart, eBay | 5 |
+| Home Depot, and some other sites | 10 |
 | Google, Bing (all subdomains) | 25 |
-| LinkedIn | 30 |
-| Sites behind Cloudflare, DataDome, PerimeterX or Akamai | 10 |
 
 Combined costs vary by site; check the exact price with `/account/urlcost` or the `sa-credit-cost` header before a large run. Add `max_cost: N` to any request's options to cap what it can spend (ScraperAPI returns 403 instead).
 
@@ -315,8 +291,7 @@ without spending credits with `GET https://api.scraperapi.com/account/urlcost?ap
 
 ## Documentation
 
-- [Node.js SDK getting started](https://docs.scraperapi.com/nodejs)
-- [SDK method reference](https://docs.scraperapi.com/nodejs)
-- [API status codes](https://docs.scraperapi.com/nodejs/handling-and-processing-responses/api-status-codes)
-- [Account information](https://docs.scraperapi.com/nodejs/account-information)
+- [Node.js SDK getting started](https://docs.scraperapi.com/resources/sdks)
+- [API status codes](https://docs.scraperapi.com/responses-and-formats/api-status-codes)
+- [Account information](https://docs.scraperapi.com/account-management/dashboard-and-billing)
 - [Dashboard & credits](https://dashboard.scraperapi.com/)
