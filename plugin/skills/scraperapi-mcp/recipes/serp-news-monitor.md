@@ -13,7 +13,7 @@ This workflow enables:
 - Producing structured JSON output
 - Generating change reports (new / removed / rank shifts)
 
-Use the structured Google tools rather than `scrape`-ing google.com: they cost the same (25 credits per call) and return parsed JSON with explicit positions, so runs can be compared field by field instead of re-parsing a page each time.
+Use the structured Google tools rather than fetching google.com with `scrape`: they cost the same (25 credits per call) and return parsed JSON with explicit positions, so runs can be compared field by field instead of re-parsing a page each time.
 
 ## Inputs to Ask For (only if missing)
 
@@ -35,7 +35,7 @@ Map `organic_results[]` to the SERP JSON below (`position` → `rank`). The docu
 
 Call `google_news` with `query`, `hl`, `gl`, `countryCode`, and a `timePeriod` — undated news searches return stale coverage.
 
-If a call fails, see the escalation and error table in [../references/scraping.md](../references/scraping.md).
+If a call fails, report the status and stop; see the error table in [../references/scraping.md](../references/scraping.md).
 
 ## Extraction Requirements
 

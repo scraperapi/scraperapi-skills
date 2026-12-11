@@ -1,8 +1,8 @@
-# Redfin SDE Tools — Detailed Guide
+# Redfin Tools — Detailed Guide
 
-Four MCP tools for structured Redfin real estate data extraction. All return JSON.
+Four MCP tools that return structured real estate data from Redfin. All return JSON.
 
-**Key difference from other SDE tools**: Redfin tools require a full Redfin URL as input (not a search query or product ID). Build or obtain the URL from Redfin's website first.
+**Key difference from the other structured data tools**: Redfin tools require a full Redfin URL as input (not a search query or product ID). Build or obtain the URL from Redfin's website first.
 
 ## Common Parameters (shared by all Redfin tools)
 
@@ -30,7 +30,7 @@ https://www.redfin.com/NY/New-York/970-Park-Ave-10028/unit-5N/home/193335918
 ### Response Highlights
 - Property details: price, beds, baths, sq ft, price per sq ft, year built, property type
 - Location: address, latitude, longitude, map URLs, street view URL
-- Agents: name, broker, phone number
+- Listing agent and brokerage
 - Schools: name, rating, distance, grade ranges
 - Similar homes: price, beds, baths, sq ft
 - Scores: walk score, bike score
@@ -73,12 +73,12 @@ Structured data for a rental property listing — price range, floor plans, amen
 Structured search results showing property listings in an area — addresses, prices, beds, baths, sq ft, and listing URLs.
 
 ### Response Highlights
-- Array of listings, each with: address, beds, baths, sq ft, price, phone, URL
+- Array of listings, each with: address, beds, baths, sq ft, price, URL
 - Prices include currency and charge rate (one-time for sales, per-month for rentals)
 
 ### Best Practices
 - The URL must be a Redfin search results page (e.g., `https://www.redfin.com/city/30749/NY/New-York/filter/...`).
-- Use Redfin's URL filters to narrow results before scraping — filter by price, beds, property type, etc. directly in the URL.
+- Use Redfin's URL filters to narrow results before the call — filter by price, beds, property type, etc. directly in the URL.
 - Extract individual property URLs from results to feed into `redfin_for_sale` or `redfin_for_rent` for full details.
 
 ---
@@ -88,7 +88,7 @@ Structured search results showing property listings in an area — addresses, pr
 Structured data for a Redfin real estate agent profile — bio, stats, listings, ratings, and service areas.
 
 ### Response Highlights
-- Agent details: name, license number, brokerage, contact, languages, bio
+- Agent's business profile: name, license number, brokerage, languages, bio
 - Performance stats: sales volume, deal counts (with numeric values for comparison)
 - Current listings: photos, prices, beds, baths, sqft, addresses
 - Team listings (if applicable)

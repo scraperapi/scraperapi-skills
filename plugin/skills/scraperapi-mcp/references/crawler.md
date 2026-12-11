@@ -11,7 +11,7 @@ Three MCP tools for managing site-wide crawl jobs.
 
 ## Tool: `crawler_job_start`
 
-Initiates a crawl that discovers and scrapes pages starting from a base URL.
+Starts a crawl that discovers and fetches pages starting from a base URL.
 
 ### Parameters
 
@@ -22,7 +22,7 @@ Initiates a crawl that discovers and scrapes pages starting from a base URL.
 | `maxDepth` | number | One required | Max crawl depth (start URL = depth 0) |
 | `crawlBudget` | number | One required | Max credits the job may consume |
 | `urlRegexpExclude` | string | No | Regex to exclude URLs from crawling |
-| `apiParams` | object | No | Scrape config per page: `country_code`, `render`, `premium`, `ultra_premium`, `device_type`, `output_format` |
+| `apiParams` | object | No | Fetch options per page: `country_code`, `render`, `premium`, `ultra_premium`, `device_type`, `output_format` |
 | `callbackUrl` | string | No | Webhook URL for results and completion (see data-flow note below) |
 | `additionalData` | object | No | Custom metadata attached to the job |
 | `schedule` | object | No | Recurring schedule config (see below) |
@@ -32,7 +32,7 @@ Initiates a crawl that discovers and scrapes pages starting from a base URL.
 
 When `callbackUrl` is set, ScraperAPI sends all crawled page results to that URL as POST requests. **Before setting a callbackUrl, confirm with the user:**
 
-1. **Who controls the endpoint** — scraped data (which may include PII, proprietary content, or sensitive page data) will be sent to this URL.
+1. **Who controls the endpoint** — page data (which may include PII, proprietary content, or sensitive page data) will be sent to this URL.
 2. **Data exposure** — results are transmitted over the network to the callback endpoint; ensure the endpoint uses HTTPS.
 3. **Volume** — a crawl can produce hundreds or thousands of result payloads depending on `crawlBudget` and `maxDepth`.
 
@@ -83,7 +83,7 @@ Guidance:
 
 ### Schedule Configuration
 
-If **no `schedule` is provided**, the crawler performs a **single one-time crawl** and stops once all matching pages are scraped.
+If **no `schedule` is provided**, the crawler performs a **single one-time crawl** and stops once all matching pages are fetched.
 
 If a **`schedule` is provided**, the crawler runs repeatedly on the configured interval. Each iteration's progress and results can be viewed in the **ScraperAPI Dashboard** (dashboard.scraperapi.com).
 
@@ -99,7 +99,7 @@ Alternative: use `"cron"` field with a cron expression instead of `"interval"`.
 
 ### apiParams
 
-Controls how each discovered page is scraped:
+Controls how each discovered page is fetched. Set these for the content you need, as you would for `scrape`:
 
 ```json
 {
@@ -155,5 +155,5 @@ Cancel and delete a crawl job. This is **destructive** — the job and its data 
 - **Be specific with `urlRegexpInclude`** — broad patterns like `.*` will crawl the entire internet following external links.
 - **Use `urlRegexpExclude`** to skip binary files, auth pages, and irrelevant sections.
 - **Test with low `maxDepth` first** (1–2) to validate your regex patterns before a full crawl.
-- **Enable `render` in `apiParams`** only if the site is JS-rendered — it multiplies credit cost per page.
+- **Enable `render` in `apiParams`** only if the site builds its content with JavaScript — it costs 10× more per page.
 - **Consider webhooks** (`callbackUrl`) for long-running crawls instead of polling `crawler_job_status` repeatedly — but only with explicit user approval (see data-flow warning above).

@@ -1,6 +1,6 @@
-# Amazon SDE Tools — Detailed Guide
+# Amazon Tools — Detailed Guide
 
-Three MCP tools for structured Amazon data extraction. All return JSON.
+Three MCP tools that return structured data from Amazon. All return JSON.
 
 ## Common Parameters (shared by all Amazon tools)
 
