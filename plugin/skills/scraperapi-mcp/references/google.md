@@ -1,6 +1,6 @@
 # Google Search Tools — Detailed Guide
 
-Five MCP tools for structured Google data extraction. All return JSON.
+Five MCP tools that return structured data from Google. All return JSON.
 
 ## Contents
 - [Common Parameters](#common-parameters-shared-by-all-google-tools)
@@ -59,7 +59,7 @@ Web search results with organic results, knowledge graph, and related questions.
 ```
 
 ### Best Practices
-- Extract URLs from `organic_results[].link` to scrape full content.
+- Extract URLs from `organic_results[].link` and fetch each one with `scrape` for the full content.
 - Use `timePeriod: "1D"` or `"1W"` for current events and recent information.
 - Use `dateRangeStart`/`dateRangeEnd` (MM/DD/YYYY) for specific date ranges.
 - Craft specific queries — `"python asyncio tutorial site:docs.python.org"` beats `"python async"`.
@@ -162,7 +162,7 @@ The `tbs` parameter is an advanced alternative that accepts raw Google time filt
 ## Localization
 
 Combine these for precise localization:
-- `countryCode` — proxy location (affects what Google shows for that region)
+- `countryCode` — the country the results are requested from (what Google shows for that country)
 - `tld` — Google domain (`"co.uk"` for google.co.uk)
 - `hl` — interface language
 - `gl` — geographic boost for results

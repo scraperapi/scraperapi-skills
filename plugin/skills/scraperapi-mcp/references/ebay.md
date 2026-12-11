@@ -1,6 +1,6 @@
-# eBay SDE Tools — Detailed Guide
+# eBay Tools — Detailed Guide
 
-Two MCP tools for structured eBay data extraction. All return JSON.
+Two MCP tools that return structured data from eBay. All return JSON.
 
 ## Common Parameters (shared by all eBay tools)
 

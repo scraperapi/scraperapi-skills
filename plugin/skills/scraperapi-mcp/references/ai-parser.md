@@ -1,17 +1,17 @@
 # AI Parser Tools — Detailed Guide
 
 Six MCP tools for building **reusable AI-generated parsers** that extract
-structured JSON from any site that has no dedicated SDE tool. Available on
+structured JSON from any site that has no dedicated tool. Available on
 **both** the remote (hosted) and local server variants.
 
 ## When to use AI Parser
 
 - **AI Parser** — repeatable structured extraction across many pages that share
-  the same layout, when there is no dedicated SDE tool for the site. Teach a
+  the same layout, when there is no dedicated tool for the site. Teach a
   parser once from 1–3 example URLs, then apply it to any similar page.
 - **`scrape`** — a one-off fetch of a single page.
-- **Dedicated SDE tools** (`amazon_*`, `google_*`, `walmart_*`, `ebay_*`,
-  `redfin_*`) — a supported marketplace or SERP. Prefer these over AI Parser
+- **Dedicated tools** (`amazon_*`, `google_*`, `walmart_*`, `ebay_*`,
+  `homedepot_*`, `redfin_*`) — a supported source. Prefer these over AI Parser
   when the site is supported.
 
 ## The two-phase, asynchronous workflow
@@ -31,14 +31,14 @@ Reuse a `FINISHED` parser across as many pages as you like. Editing fields with
 
 ## Credit cost
 
-Per ScraperAPI's public pricing ([docs](https://docs.scraperapi.com/)):
+Per ScraperAPI's public pricing ([docs](https://docs.scraperapi.com/ai-parser/pricing-and-limits)):
 
 - **Every account gets one free parser.** Generating each *additional* parser
   (`ai_parser_create`, and field-adding/modifying `ai_parser_update`) costs
   **30,000 API credits** — budget for this before creating parsers in a loop.
-- **Parsing a URL** (`ai_parser_parse_url`) uses standard scraping costs: **1
-  credit** for a plain fetch on a normal site (5 on Amazon/Walmart/eBay, 25 on Google, 30 on LinkedIn, 10 on bot-protected sites), more if the `scraperParams` escalate it (e.g.
-  `render` = 10, `premium` = 10, `premium` + `render` = 25, `ultraPremium` = 30). This is the recurring
+- **Parsing a URL** (`ai_parser_parse_url`) costs the same as fetching that URL: **1
+  credit** on most sites (5 on Amazon/Walmart/eBay, 10 on Home Depot, 25 on Google), more with `scraperParams` (`render` = 10,
+  `premium` = 10, `premium` + `render` = 25, `ultraPremium` = 30). This is the recurring
   cost, so reusing one parser across many pages is what keeps it cheap.
 
 Confirm current numbers against the public pricing docs — they can change.
@@ -98,16 +98,16 @@ create or a field-editing update until `status` is `"FINISHED"`.
 
 ## Tool: `ai_parser_parse_url`
 
-Scrape a URL and apply a `FINISHED` parser, returning structured JSON keyed by
-the parser's fields (`{ parser, version, result }`). Uses standard scraping
-credits (1 for a plain fetch; more with render/premium — see Credit cost above).
+Fetch a URL and apply a `FINISHED` parser, returning structured JSON keyed by
+the parser's fields (`{ parser, version, result }`). Costs the same as fetching
+the URL (1 credit on most sites; more with render/premium — see Credit cost above).
 
 ### Parameters
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `parserId` | string | Yes | The parser id to run |
-| `url` | string | Yes | The URL to scrape and parse |
+| `url` | string | Yes | The URL to fetch and parse |
 | `version` | number (≥0) | No | Specific version. Defaults to the latest |
 | `scraperParams` | object | No | ScraperAPI fetch options for the target page |
 
@@ -171,13 +171,13 @@ triggers asynchronous regeneration (poll `ai_parser_get_details` until
 
 | Key (remote) | Type | Description |
 |--------------|------|-------------|
-| `render` | boolean | Enable JavaScript rendering |
-| `countryCode` | string (2-letter) | Geo-targeting |
-| `premium` | boolean | Use premium proxies |
-| `ultraPremium` | boolean | Advanced anti-bot bypass (mutually exclusive with `premium`) |
-| `sessionNumber` | number | Sticky session id to reuse an IP |
+| `render` | boolean | For pages that build their content with JavaScript |
+| `countryCode` | string (2-letter) | The page as it appears in that country |
+| `premium` | boolean | Request the page from one of the premium geolocations |
+| `ultraPremium` | boolean | Set only when the user asks for it (mutually exclusive with `premium`) |
+| `sessionNumber` | number | Session id, to keep several requests in one session |
 | `keepHeaders` | boolean | Forward your custom headers |
-| `deviceType` | `"desktop"` \| `"mobile"` | Emulate device type |
+| `deviceType` | `"desktop"` \| `"mobile"` | The desktop or mobile version of the page |
 | `followRedirect` | boolean | Follow HTTP redirects |
 | `retry404` | boolean | Retry on HTTP 404 |
 

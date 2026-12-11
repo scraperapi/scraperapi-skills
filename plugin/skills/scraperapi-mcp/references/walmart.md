@@ -1,6 +1,6 @@
-# Walmart SDE Tools — Detailed Guide
+# Walmart Tools — Detailed Guide
 
-Four MCP tools for structured Walmart data extraction. All return JSON.
+Four MCP tools that return structured data from Walmart. All return JSON.
 
 ## Common Parameters (shared by all Walmart tools)
 
@@ -68,12 +68,12 @@ Product reviews by product ID with filtering and sorting.
 |-----------|------|----------|-------------|
 | `productId` | string | Yes | Walmart product ID |
 | `page` | number | No | Page number for pagination |
-| `sort` | string | No | Sort order: `"helpful"`, `"recent"` |
-| `ratings` | string | No | Comma-separated rating filters (e.g. `"4,5"` for 4+ stars) |
-| `verifiedPurchase` | string | No | Filter by verified purchases |
+| `sort` | string | No | Sort order: `"relevancy"`, `"helpful"`, `"submission-desc"`, `"submission-asc"`, `"rating-desc"`, `"rating-asc"` |
+| `ratings` | string | No | Comma-separated star ratings to include, any of 1–5 (e.g. `"4,5"`) |
+| `verifiedPurchase` | string | No | `"true"` to return only reviews from verified purchases |
 
 ### Best Practices
-- Use `sort: "helpful"` for the most useful reviews, `sort: "recent"` for latest.
+- Use `sort: "helpful"` for the most useful reviews, `sort: "submission-desc"` for the latest.
 - Filter with `ratings: "1,2"` to surface negative reviews (useful for risk analysis).
 
 ---

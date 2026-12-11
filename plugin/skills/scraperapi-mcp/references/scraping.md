@@ -1,49 +1,49 @@
-# Scrape Tool — Detailed Guide
+# The `scrape` Tool — Detailed Guide
 
 ## Tool: `scrape`
 
-Scrapes a URL and returns its content. Handles proxy rotation, CAPTCHAs, and anti-bot measures automatically.
+Fetches a public URL and returns its content as HTML, text or markdown. JavaScript rendering and retries are handled by ScraperAPI.
 
 ## Parameters
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `url` | string | — | **Required.** Target URL |
-| `render` | boolean | false | Enable JS rendering via headless browser |
-| `countryCode` | string | — | Two-letter country code for geo-targeting |
-| `premium` | boolean | false | Use premium residential proxies |
-| `ultraPremium` | boolean | false | Advanced bypass mechanisms (incompatible with `premium`) |
-| `deviceType` | enum | — | `"mobile"` or `"desktop"` |
+| `render` | boolean | false | Load the page in a browser so content built with JavaScript is included |
+| `countryCode` | string | — | Two-letter country code: return the page as it appears in that country |
+| `premium` | boolean | false | Request the page from one of the premium geolocations (incompatible with `ultraPremium`) |
+| `ultraPremium` | boolean | false | Set only when the user asks for it (incompatible with `premium` and with custom headers) |
+| `deviceType` | enum | — | `"mobile"` or `"desktop"`: return that version of the page |
 | `outputFormat` | enum | raw HTML | `"text"`, `"markdown"`, `"html"`, `"csv"`, or `"json"` |
-| `autoparse` | boolean | false | Auto-parse JSON on supported sites; set `true` for csv/json output |
+| `autoparse` | boolean | false | Return parsed JSON on supported sites; set `true` for csv/json output |
 | `binaryTarget` | boolean | false | Set `true` when the URL points to a binary file (image, PDF); returns it in its native format instead of as text |
 
-## When to Use Each Parameter
+## Choosing Parameters
+
+Set parameters on the first call, for the content the user needs. Each one is a content option, not a way to recover from an error.
 
 ### `render: true`
-- Page is a JavaScript SPA (React, Vue, Angular, Next.js client-rendered)
-- Initial scrape returns empty or skeleton HTML
-- Content loads dynamically via API calls rendered in-browser
-- **Cost**: Significantly more expensive than standard scrape
-
-### `premium: true`
-- Standard request fails with 500 (ScraperAPI retried for 70s and still got blocked)
-- Site has known anti-bot protection (Cloudflare, Akamai, PerimeterX)
-- **Cost**: Significantly more expensive than standard; even more with render
-
-### `ultraPremium: true`
-- Premium still gets blocked
-- Hardest-to-scrape sites
-- **Cost**: Most expensive option; combining with render multiplies cost further
-- **Restriction**: Cannot use with custom headers
+- The page is a JavaScript app (React, Vue, Angular, Next.js client-rendered)
+- The content is loaded by API calls after the page opens
+- A `200` response came back with an empty or skeleton page: the content is missing, so fetch again with `render: true`
+- **Cost**: 10 credits instead of 1
 
 ### `countryCode`
-- Content varies by region (pricing, availability, regulations)
-- Site serves different content per locale
+- Content varies by country (pricing, availability, regulations, language)
+- The user wants the page as someone in that country sees it
 
 ### `deviceType`
-- Site serves different layouts for mobile vs desktop
-- Need mobile-specific content or responsive version
+- The site serves different layouts for mobile and desktop
+- The user needs the mobile version
+
+### `premium: true`
+- The page is needed from a country that is only in the premium geolocations
+- **Cost**: 10 credits (25 with `render`)
+
+### `ultraPremium: true`
+- Only when the user asks for it
+- **Cost**: 30 credits (75 with `render`)
+- **Restriction**: cannot be used with `premium` or with custom headers
 
 ### `outputFormat`
 - `"markdown"` — best for reading content, preserves structure; pass it explicitly
@@ -52,36 +52,31 @@ Scrapes a URL and returns its content. Handles proxy rotation, CAPTCHAs, and ant
 - `"csv"` / `"json"` — use with `autoparse: true` on supported sites
 
 ### `autoparse: true`
-- Scraping a supported site (Amazon, Google, etc.) where ScraperAPI can auto-extract structured data
+- The URL is on a supported site (Amazon, Google, etc.) where ScraperAPI can return parsed data
 - Must be `true` when using `csv` or `json` output format
 
-## Escalation Strategy
+## Errors
 
-Always start minimal and escalate only as needed:
+A failed call returns an error with the HTTP status. Report the status and a plain reason to the user, then stop. Retrying the same call unchanged is fine for `429` and `500`: at most 3 times, with backoff. Do not change parameters after a failure to get a different result.
 
-1. Call `scrape` with just `url` (cheapest).
-2. If response is empty or minimal content: add `render: true` (significantly more expensive).
-3. If the page shows a consent/interstitial:
-   - Retry with `deviceType: "desktop"`
-   - Then try `deviceType: "mobile"` if needed
-4. If geo issues / repeated errors: retry with `countryCode` matching the target market (e.g., `us`, `gb`).
-5. If 500s or block pages persist: add `premium: true` (more expensive still).
-6. If still blocked: switch to `ultraPremium: true` (most expensive).
-   - Don't combine `premium` and `ultraPremium` — the API treats them as incompatible.
+| Status | Meaning | Action |
+|--------|---------|--------|
+| `400` | Malformed request or invalid parameter | Fix the call; do not retry it unchanged |
+| `401` | Invalid or missing API key | Do not retry; ask the user to check the key in the server configuration |
+| `403` | The account can't make this request: usually credits are used up; also when the plan doesn't include a parameter | Do not retry. Tell the user; for credits, upgrade or enable overages at https://dashboard.scraperapi.com/billing |
+| `404` | The target page does not exist (charged) | Do not retry; check the URL |
+| `429` | Too many concurrent requests for the plan | Retry the same call with backoff and fewer parallel calls |
+| `500` | ScraperAPI retried for up to 70 seconds and could not return the page (not charged) | Retry the same call with backoff, up to 3 times. If it still fails, tell the user the site could not be fetched and stop |
 
-## Error Patterns
+Two results that are not errors:
 
-| Error | Likely Cause | Fix |
-|-------|-------------|-----|
-| Empty response | JS-rendered content | Add `render: true` |
-| HTTP 500 | Blocked after ScraperAPI's 70s of retries (not charged) | Add `premium: true`, then `ultraPremium: true` |
-| HTTP 403 | Credits exhausted for this billing cycle | Stop; tell the user to upgrade or enable overages at https://dashboard.scraperapi.com/billing |
-| HTTP 429 | Too many concurrent requests for the plan | Back off and retry with fewer parallel calls |
-| Timeout | Slow target site | ScraperAPI handles retries; if persistent, site may be down |
-| Partial content | Page too large (>50MB) | Scrape specific subpages instead of root |
+| Result | Likely cause | What to do |
+|--------|--------------|------------|
+| `200` with an empty or skeleton page | Content is built with JavaScript | Fetch again with `render: true` |
+| Partial content | Page larger than the 50 MB response limit | Fetch specific subpages instead of the root |
 
 ## Tips
 
-- Scrape specific documentation pages rather than root URLs — you get focused content and save credits.
-- For large sites, combine with `google_search` to find the exact page first, then `scrape` it.
+- Fetch specific documentation pages rather than root URLs — you get focused content and save credits.
+- For large sites, use `google_search` to find the exact page first, then fetch it with `scrape`.
 - The `markdown` output format preserves headings, links, and lists — ideal for reading documentation.
