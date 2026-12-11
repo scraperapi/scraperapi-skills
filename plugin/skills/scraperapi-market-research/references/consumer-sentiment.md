@@ -24,7 +24,7 @@ For physical product categories, add (run in parallel with the first batch):
 
 Then, using IDs from those results:
 - Call `amazon_product` with `asin` = the ASIN of the top-ranked product — rating and review summary
-- Call `walmart_review` with `productId` = the ID of a top Walmart product, and `sort: "submission-desc"` — cross-platform sentiment, newest first
+- Call `walmart_review` with `productId` = the numeric item ID at the end of a top Walmart product's URL (not the `id` field in search results), and `sort: "submission-desc"` — cross-platform sentiment, newest first
 
 Then pull a recency pass:
 - If a review page you fetched offers a "most recent" sort, fetch that view too. Recent and top-rated reviews often diverge, and the difference shows where the market is moving.
