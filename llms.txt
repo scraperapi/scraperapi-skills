@@ -1,0 +1,597 @@
+# ScraperAPI
+
+> ScraperAPI is an API for public web data. Send a URL and get the page back as HTML, text or markdown, with JavaScript rendering and retries handled for you. It also returns structured JSON from supported sources, crawls sites, runs large batches asynchronously and collects data on a schedule.
+
+This file is the reference an AI agent reads to write working ScraperAPI code without guessing. It is maintained in https://github.com/scraperapi/scraperapi-skills.
+
+- Full documentation: https://docs.scraperapi.com/ (every page is also available as markdown by appending `.md`; index at https://docs.scraperapi.com/llms.txt)
+- Get an API key: https://dashboard.scraperapi.com/ (the free trial includes 5,000 credits)
+
+## Rules for agents
+
+1. **Plan before you change anything.** List the files you will create or edit, the settings or secrets you will add, and the ScraperAPI endpoints you will call. Wait for the user to say yes before you install packages, write files or send requests.
+2. **Handle the key carefully.** Examples use the placeholder `YOUR_API_KEY`. Never commit a real key, and never put it in client-side code, chat or logs. Ask the user where this project keeps its secrets and follow that.
+3. **Verify the key for free** with the account check, and **check cost for free** before any request that costs more than 1 credit. Then run one low-credit test request before building further. See [Verify the key and check cost](#1-verify-the-key-and-check-cost).
+4. **Choose parameters on the first request, for the content you need.** `render` for pages built with JavaScript, `country_code` for a country's view of a page, `device_type` for the mobile or desktop version, `premium` for a page requested from one of the premium geolocations.
+5. **On an error, report the status and a plain reason, then stop.** Retrying the same request unchanged is fine for `429` and `500`: at most 3 times, with backoff. Do not change parameters after a failure to get a different result.
+6. **Fetch public pages only.** Do not build code that logs in to a site or collects personal contact details of individuals.
+7. Ask the user which output they want (for example markdown, CSV, or data sent to another system) before you design the script.
+
+## Quick reference
+
+- **Sync API:** `https://api.scraperapi.com/`
+- **Structured data:** `https://api.scraperapi.com/structured/<source>/<type>`
+- **Async API:** `https://async.scraperapi.com/`
+- **Crawler:** `https://crawler.scraperapi.com/`
+- **DataPipeline:** `https://datapipeline.scraperapi.com/api`
+- **Hosted MCP server:** `https://mcp.scraperapi.com/mcp`
+- **Auth:** `api_key` query parameter (sync, structured, DataPipeline); `apiKey` field in the JSON body (async); `api_key` field in the JSON body (crawler)
+- **Client timeout:** 70 seconds (200 seconds for the AI Results endpoints). ScraperAPI retries a request for up to 70 seconds before it answers `500`, and a request you cancel earlier is still charged
+- **Maximum response size:** 50 MB
+- **Encoding:** responses are UTF-8
+- **Billing:** `200` and `404` responses are charged; `500` responses are not. Each response has an `sa-credit-cost` header with what it cost
+
+## Contents
+
+1. [Verify the key and check cost](#1-verify-the-key-and-check-cost)
+2. [Set up MCP, the CLI or the plugin](#2-set-up-mcp-the-cli-or-the-plugin)
+3. [Synchronous API](#3-synchronous-api)
+4. [Parameters](#4-parameters)
+5. [Status codes and errors](#5-status-codes-and-errors)
+6. [Credit costs](#6-credit-costs)
+7. [Output formats](#7-output-formats)
+8. [JavaScript rendering](#8-javascript-rendering)
+9. [Asynchronous API](#9-asynchronous-api)
+10. [Structured data endpoints](#10-structured-data-endpoints)
+11. [Crawler, DataPipeline and AI Parser](#11-crawler-datapipeline-and-ai-parser)
+
+---
+
+## 1. Verify the key and check cost
+
+Verify the key before doing real work. The account check costs no credits:
+
+```bash
+curl "https://api.scraperapi.com/account?api_key=YOUR_API_KEY"
+```
+
+- `200` with JSON: the key is valid. Tell the user their `planName` and `creditsLeft`. The response also has `requestCount` (credits used), `requestLimit` and `concurrencyLimit`.
+- `200` with a `message` starting "You have exhausted the API Credits": the key is valid but the account has no credits, and requests will return `403`. Stop and tell the user to upgrade or enable overages at https://dashboard.scraperapi.com/billing. (A `message` starting "You are approaching your credit limit" is only a warning: continue, and tell the user.)
+- `401`: the key is wrong or missing. Do not retry with the same key or guess at others, because unrecognised keys get temporarily blocked. Ask the user for the key.
+
+Before a request that costs more than 1 credit (JavaScript rendering, premium geolocations, search or e-commerce sources), check what it will cost. This is also free and does not fetch the target. Pass the same parameters the real request will use, because they change the price, and URL-encode the target:
+
+```bash
+curl "https://api.scraperapi.com/account/urlcost?api_key=YOUR_API_KEY&url=https%3A%2F%2Fhttpbin.org%2Fhtml&render=true"
+# {"credits":10}
+```
+
+It returns a price only, so compare `credits` with `creditsLeft` yourself. A missing or malformed `url` or parameter returns the same `400` a real request would.
+
+Then run one low-credit test request. This one costs 1 credit:
+
+```bash
+curl "https://api.scraperapi.com/?api_key=YOUR_API_KEY&url=https://httpbin.org/html"
+```
+
+A `200` with HTML in the body confirms the integration works end to end.
+
+---
+
+## 2. Set up MCP, the CLI or the plugin
+
+Pick the one that fits. Ask the user before installing anything.
+
+| Situation | Use |
+|-----------|-----|
+| An LLM agent needs web data during a session | MCP server |
+| Shell scripts, cron, CI, or a quick request from a terminal | CLI (`sapi`) |
+| Claude Code, with ready-made skills for each ScraperAPI product | Plugin |
+| Application code | The REST API in this file, or an SDK (Python, Node.js, PHP, Ruby, Java): https://docs.scraperapi.com/resources/sdks |
+
+### MCP server
+
+The hosted server needs no installation. It exposes 35 tools over one connection: `scrape` to fetch any URL, structured data from Google, Amazon, Walmart, eBay, Home Depot and Redfin, AI answer results (beta), the crawler, and the AI Parser.
+
+Add it to the MCP client's configuration:
+
+```json
+{
+  "mcpServers": {
+    "ScraperAPI": {
+      "type": "http",
+      "url": "https://mcp.scraperapi.com/mcp",
+      "headers": {
+        "Authorization": "Bearer <YOUR_SCRAPERAPI_API_KEY>"
+      }
+    }
+  }
+}
+```
+
+A local server with the same 35 tools is on PyPI (`pip install scraperapi-mcp-server`, version 1.2.0 or later, Python 3.11+). Setup for each client: https://docs.scraperapi.com/integrations/llm-integrations/mcp-server
+
+A failed MCP tool call returns the HTTP status. Handle it as in [Status codes and errors](#5-status-codes-and-errors).
+
+### CLI
+
+```bash
+npm install -g scraperapi-cli    # requires Node.js 18+
+sapi init                        # the user runs this and enters the key at the prompt
+```
+
+`sapi init` is a one-time step for the user. Ask them to run it; do not ask them to paste the key into the conversation.
+
+```bash
+sapi account --json                                  # plan and credits left (free)
+sapi cost https://httpbin.org/html --render --json   # {"credits":10} (free)
+sapi scrape https://httpbin.org/html --output markdown
+sapi scrape https://example.com --render --country us
+sapi scrape https://example.com --async              # prints a job id
+sapi jobs get <jobId> --no-poll
+sapi structured google serp "espresso machine"
+```
+
+Docs: https://docs.scraperapi.com/integrations/llm-integrations/scraperapi-cli
+
+### Claude Code plugin
+
+```
+/plugin marketplace add scraperapi/scraperapi-skills
+/plugin install scraperapi@scraperapi-skills
+```
+
+The plugin asks for the API key when it is enabled, connects the hosted MCP server, and adds one skill per ScraperAPI product and workflow. Docs: https://docs.scraperapi.com/integrations/llm-integrations/scraperapi-plugin
+
+---
+
+## 3. Synchronous API
+
+Returns the content of a target URL in one request.
+
+```
+GET https://api.scraperapi.com/?api_key=YOUR_API_KEY&url=TARGET_URL
+```
+
+URL-encode the target URL. Put ScraperAPI's parameters before `url` so they are not confused with the target's own query string.
+
+**cURL:**
+```bash
+curl "https://api.scraperapi.com/?api_key=YOUR_API_KEY&url=https://example.com"
+```
+
+**Python:**
+```python
+import requests
+
+response = requests.get(
+    "https://api.scraperapi.com/",
+    params={"api_key": "YOUR_API_KEY", "url": "https://example.com"},
+    timeout=70,
+)
+print(response.status_code, response.text[:200])
+```
+
+**TypeScript:**
+```typescript
+const params = new URLSearchParams({ api_key: "YOUR_API_KEY", url: "https://example.com" });
+const response = await fetch(`https://api.scraperapi.com/?${params}`, {
+  signal: AbortSignal.timeout(70_000),
+});
+console.log(response.status, (await response.text()).slice(0, 200));
+```
+
+### POST and PUT
+
+Send the request to ScraperAPI with the method and body the target expects. Supported content types: `application/json` and `application/x-www-form-urlencoded`.
+
+```bash
+curl -X POST \
+  -H "Content-Type: application/json" \
+  -d '{"foo":"bar"}' \
+  "https://api.scraperapi.com/?api_key=YOUR_API_KEY&url=https://example.com/api"
+```
+
+### Parameters as headers
+
+Any parameter can be sent as a header with the `x-sapi-` prefix, for example `x-sapi-api_key`, `x-sapi-render: true`, `x-sapi-country_code: us`. `instruction_set` can only be sent this way.
+
+---
+
+## 4. Parameters
+
+Choose these on the first request, for the content you need. Each one is a content option, not a way to recover from an error.
+
+| Parameter | Type | Use it for | Extra cost |
+|-----------|------|------------|------------|
+| `render` | boolean | A page that builds its content with JavaScript | 10 credits |
+| `wait_for_selector` | string | Waiting for a CSS selector before the page is returned (needs `render=true`) | none |
+| `screenshot` | boolean | A PNG screenshot of the page; the URL is in the `sa-screenshot` response header (turns rendering on) | 10 credits |
+| `country_code` | string | The page as it appears in a specific country, e.g. `us`, `de`, `uk` | none |
+| `device_type` | string | The `mobile` or `desktop` version of a page (default `desktop`) | none |
+| `premium` | boolean | A page requested from one of the premium geolocations | 10 credits (25 with `render`) |
+| `ultra_premium` | boolean | Set only when the user asks for it | 30 credits (75 with `render`) |
+| `output_format` | string | `markdown` or `text` for any URL; `json` or `csv` for structured sources | none |
+| `autoparse` | boolean | Parsed JSON instead of HTML on supported sources | none |
+| `session_number` | integer | Keeping several requests in one session; a session ends 15 minutes after its last use | none |
+| `keep_headers` | boolean | Forwarding your own request headers to the target | none |
+| `follow_redirect` | boolean | Following redirects (default `true`) | none |
+| `retry_404` | boolean | Retrying when the target answers 404 | none |
+| `max_cost` | integer | A cap on what one request may cost; the request returns `403` if it would cost more | n/a |
+| `zip` | string | A US ZIP code for Amazon US results | none |
+
+Rules that the API enforces:
+
+- `premium` and `ultra_premium` cannot be used together.
+- `session_number` cannot be combined with `premium` or `ultra_premium`.
+- Custom headers are not forwarded when `ultra_premium=true`.
+- `device_type` has no effect when `keep_headers=true` sends your own User-Agent.
+
+Country support depends on the plan: Hobby and Startup plans support `us` and `eu`; Business plans and above support the standard country list; other countries need `premium=true`. The United Kingdom is `uk`. Lists: https://docs.scraperapi.com/control-and-optimization/geotargeting
+
+All parameters: https://docs.scraperapi.com/control-and-optimization/supported-parameters
+
+---
+
+## 5. Status codes and errors
+
+On an error, report the status and a plain reason to the user, then stop. Retrying the same request unchanged is fine for `429` and `500`: at most 3 times, with backoff. Do not change parameters after a failure to get a different result.
+
+| Code | Meaning | Action |
+|------|---------|--------|
+| `200` | Success | Return / parse the body |
+| `400` | Malformed request, such as a target URL that is not URL-encoded or an invalid parameter | Fix the request; do not retry it unchanged |
+| `401` | Invalid or missing API key | Do not retry with the same key; ask the user for it |
+| `403` | The account can't make this request. Usually credits are used up for this billing cycle; also when the cost is above `max_cost` or the plan doesn't include a parameter | Do not retry. Tell the user the message in the response body. For credits: upgrade or enable overages at https://dashboard.scraperapi.com/billing |
+| `404` | The target page does not exist (charged) | Do not retry; check the URL |
+| `429` | Too many concurrent requests for the plan | Retry the same request with backoff and fewer parallel calls; use async for batch work |
+| `500` | ScraperAPI retried for up to 70 seconds and could not return the page (not charged) | Retry the same request with backoff, up to 3 times. If it still fails, tell the user the site could not be fetched and stop |
+
+A `200` with an empty or skeleton page is not an error: the page builds its content with JavaScript, so fetch it with `render=true`.
+
+**Python, bounded retry of the same request:**
+```python
+import time
+import requests
+
+def fetch(url, params=None, retries=3):
+    """Fetch a URL through ScraperAPI. Retries the same request for 429 and 500 only."""
+    query = {"api_key": "YOUR_API_KEY", "url": url, **(params or {})}
+    for attempt in range(retries + 1):
+        response = requests.get("https://api.scraperapi.com/", params=query, timeout=70)
+        if response.status_code == 200:
+            return response.text
+        if response.status_code in (429, 500) and attempt < retries:
+            time.sleep(2 ** attempt)
+            continue
+        # Report the status and the API's message; do not change parameters and try again.
+        raise RuntimeError(f"ScraperAPI returned {response.status_code}: {response.text[:200]}")
+```
+
+---
+
+## 6. Credit costs
+
+One request costs the site's rate, changed by the parameters you set.
+
+| Request | Credits |
+|---------|---------|
+| Most sites | 1 |
+| `render=true` | 10 |
+| `premium=true` | 10 |
+| `screenshot=true` | 10 |
+| `premium=true` + `render=true` | 25 |
+| `ultra_premium=true` | 30 |
+| `ultra_premium=true` + `render=true` | 75 |
+
+Some sites cost more per request, before any parameters:
+
+| Site | Credits |
+|------|---------|
+| Amazon, Walmart, eBay (pages and structured endpoints) | 5 |
+| Home Depot, and some other sites | 10 |
+| Google, Bing (all subdomains) | 25 |
+| AI answer endpoints (beta) | 25 (ChatGPT with `sources=true`: 75) |
+
+The exact price of a request depends on the site, the parameters and the account, so check it for free with `/account/urlcost` (see section 1) rather than adding up these tables. Use `max_cost` to cap a request.
+
+You're charged for `200` and `404` responses, and for requests you cancel before ScraperAPI's 70 seconds of retries finish. Source: https://docs.scraperapi.com/getting-started/quick-start/credits-and-requests-costs
+
+---
+
+## 7. Output formats
+
+| Parameter | Returns | Works for |
+|-----------|---------|-----------|
+| (none) | Raw HTML | Any URL |
+| `output_format=markdown` | Markdown, best for LLM input | Any URL |
+| `output_format=text` | Plain text | Any URL |
+| `autoparse=true` | Parsed JSON | Supported sources |
+| `output_format=json` or `csv` | Parsed JSON or CSV | Structured endpoints, or `autoparse=true` on supported sources |
+
+Autoparse covers Amazon (product, search, offers, reviews), eBay (product, search), Walmart (product, category), Google (search, news, shopping, jobs, maps) and Redfin (for sale, for rent, search, agent pages). For those sources, prefer the structured endpoints in section 10.
+
+```bash
+curl "https://api.scraperapi.com/?api_key=YOUR_API_KEY&output_format=markdown&url=https://httpbin.org/html"
+```
+
+---
+
+## 8. JavaScript rendering
+
+Set `render=true` when a page builds its content with JavaScript. ScraperAPI loads the page in a browser and returns the rendered HTML. Add `wait_for_selector` to wait for a CSS selector first.
+
+```bash
+curl "https://api.scraperapi.com/?api_key=YOUR_API_KEY&render=true&wait_for_selector=%23content&url=https://example.com"
+```
+
+### Rendering instruction set
+
+To act on a page before it is returned (click, type, scroll, wait), send a JSON array in the `x-sapi-instruction_set` header together with `x-sapi-render: true`. Keep it to three or four instructions so the request finishes in time.
+
+| Instruction | Example |
+|-------------|---------|
+| Click | `{"type": "click", "selector": {"type": "css", "value": "#load-more"}}` |
+| Input | `{"type": "input", "selector": {"type": "css", "value": "#search"}, "value": "query text"}` |
+| Scroll | `{"type": "scroll", "direction": "y", "value": "bottom"}` |
+| Wait (seconds) | `{"type": "wait", "value": 5}` |
+| Wait for selector | `{"type": "wait_for_selector", "selector": {"type": "css", "value": ".results"}, "timeout": 10}` |
+| Wait for event | `{"type": "wait_for_event", "event": "networkidle", "timeout": 10}` |
+| Loop (cannot be nested) | `{"type": "loop", "for": 3, "instructions": [ ... ]}` |
+
+Selector types: `css`, `xpath`, `text`.
+
+```bash
+curl -H "x-sapi-render: true" \
+  -H 'x-sapi-instruction_set: [{"type":"click","selector":{"type":"css","value":"#load-more"}},{"type":"wait_for_selector","selector":{"type":"css","value":".results"}}]' \
+  "https://api.scraperapi.com/?api_key=YOUR_API_KEY&url=https://example.com"
+```
+
+Docs: https://docs.scraperapi.com/javascript-rendering/rendering-instruction-set
+
+---
+
+## 9. Asynchronous API
+
+Runs fetch jobs in the background and keeps retrying each one for up to 24 hours. Get results by polling a status URL or by webhook. Use it for 20 or more URLs, slow sites, or PDFs and images.
+
+| Action | Method | URL |
+|--------|--------|-----|
+| Submit one job | POST | `https://async.scraperapi.com/jobs` |
+| Submit a batch (up to 50,000 URLs) | POST | `https://async.scraperapi.com/batchjobs` |
+| Check or retrieve a job | GET | `https://async.scraperapi.com/jobs/<jobId>` |
+| Cancel a job | DELETE | `https://async.scraperapi.com/jobs/<jobId>` |
+
+### Request body
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `apiKey` | string | yes | The API key (camelCase here, unlike the sync API's `api_key`) |
+| `url` | string | yes, for one job | Target URL |
+| `urls` | array | yes, for a batch | Target URLs |
+| `method` | string | no | `GET` (default) or `POST` |
+| `headers` | object | no | Headers for the target request |
+| `body` | string | no | Body for a `POST` to the target |
+| `apiParams` | object | no | The parameters from section 4, e.g. `{"render": true, "country_code": "us"}` |
+| `callback` | object | no | `{"type": "webhook", "url": "https://example.com/webhook"}` |
+| `expectUnsuccessReport` | boolean | no | Also report failed jobs: to the webhook, and as status `failed` when polling |
+| `timeoutSec` | integer | no | Job timeout in seconds |
+| `meta` | object | no | Your own metadata, returned with every response and callback |
+
+### Submit and poll
+
+```python
+import time
+import requests
+
+def submit_and_poll(url, poll_interval=5, max_wait=300):
+    job = requests.post(
+        "https://async.scraperapi.com/jobs",
+        json={"apiKey": "YOUR_API_KEY", "url": url, "expectUnsuccessReport": True},
+        timeout=30,
+    ).json()  # {"id": "...", "status": "running", "statusUrl": "...", "url": "..."}
+
+    deadline = time.time() + max_wait
+    while time.time() < deadline:
+        result = requests.get(job["statusUrl"], timeout=30).json()
+        if result["status"] == "finished":
+            return result["response"]  # {"headers": {...}, "body": "...", "statusCode": 200}
+        if result["status"] == "failed":
+            raise RuntimeError(f"Job failed: {result.get('failReason')}")
+        time.sleep(poll_interval)
+    raise TimeoutError(f"Job did not finish within {max_wait}s")
+```
+
+A batch returns a list of `{id, status, statusUrl, url}`, one per URL:
+
+```bash
+curl -X POST "https://async.scraperapi.com/batchjobs" \
+  -H "Content-Type: application/json" \
+  -d '{"apiKey": "YOUR_API_KEY", "urls": ["https://example.com/page1", "https://example.com/page2"]}'
+```
+
+### Results and failures
+
+| Result | Meaning | Action |
+|--------|---------|--------|
+| Job `finished`, `response.statusCode: 200` | Success | Use `response.body` |
+| Job `finished`, `response.statusCode: 404` | The target page does not exist (charged) | Check the URL; do not resubmit |
+| Job `finished`, `response.statusCode: 500` | ScraperAPI could not return the page (not charged) | Report that the site could not be fetched and stop |
+| Job `failed`, `failReason: failed_due_to_timeout` | Still failing after 24 hours of retries | Report it; check that the URL is correct |
+| HTTP `400`, `401`, `403`, `429` on submission | As in section 5 | As in section 5 |
+
+Async already retries each job, so do not resubmit a failed job with different parameters to get a different result.
+
+- **Webhooks:** only successful jobs are delivered unless `expectUnsuccessReport` is `true`. Delivery is tried 3 times. The webhook URL must be reachable from the internet. Confirm with the user who controls the endpoint before you set one.
+- **Binary content:** for PDFs and images, the content is Base64 in `response.base64EncodedBody`.
+- **Retention:** results are kept for up to 72 hours (24 hours guaranteed).
+
+Docs: https://docs.scraperapi.com/asynchronous-api/overview
+
+---
+
+## 10. Structured data endpoints
+
+Structured endpoints return parsed JSON for supported sources, so there is no HTML to parse. Prefer them over fetching and parsing the page.
+
+```
+GET https://api.scraperapi.com/structured/<path>?api_key=YOUR_API_KEY&<parameters>
+```
+
+All of them accept `output_format` (`json`, the default, or `csv`). Errors follow section 5.
+
+```python
+import requests
+
+def structured_get(path, params, timeout=70):
+    # Pass timeout=200 for the AI Results endpoints.
+    response = requests.get(
+        f"https://api.scraperapi.com/structured/{path}",
+        params={"api_key": "YOUR_API_KEY", **params},
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    return response.json()
+
+results = structured_get("google/search", {"query": "espresso machine", "country_code": "us"})
+product = structured_get("amazon/product", {"asin": "B07FTKQ97Q", "tld": "com"})
+```
+
+### Google (25 credits)
+
+| Path | Required | Optional |
+|------|----------|----------|
+| `google/search` | `query` | `tld`, `country_code`, `uule`, `hl`, `gl`, `tbs`, `start`, `time_period`, `date_range_start`, `date_range_end` |
+| `google/news` | `query` | `tld`, `country_code`, `uule`, `hl`, `gl`, `tbs`, `start` |
+| `google/jobs` | `query` | `tld`, `country_code`, `uule`, `hl`, `gl`, `start`, `num` |
+| `google/shopping` | `query` | `tld`, `country_code`, `uule`, `hl`, `gl`, `start` |
+| `google/mapssearch` | `query`, `latitude`, `longitude` | `zoom` |
+
+`start` is a result offset, not a page number. `hl` is the interface language and `gl` the country for results. Main response fields: `organic_results` (`position`, `title`, `snippet`, `link`), `related_questions` and `pagination` for search; `articles` for news; `shopping_results` for shopping; `results` for maps.
+
+### Amazon (5 credits)
+
+| Path | Required | Optional |
+|------|----------|----------|
+| `amazon/product` | `asin` | `tld`, `country_code` |
+| `amazon/search` | `query` | `tld`, `country_code`, `page`, `s` (sort), `i` (category), `ref` |
+| `amazon/offers` | `asin` | `tld`, `country_code`, `f_new`, `f_used_like_new`, `f_used_very_good`, `f_used_good`, `f_used_acceptable` |
+
+`tld` selects the marketplace, e.g. `com`, `co.uk`, `de`, `ca`, `fr`, `it`, `es`, `co.jp`, `in`, `com.mx`, `com.br`, `com.au`.
+
+### Walmart (5 credits)
+
+| Path | Required | Optional |
+|------|----------|----------|
+| `walmart/product` | `product_id` | `tld`, `country_code` |
+| `walmart/search` | `query` | `tld`, `country_code`, `page` |
+| `walmart/category` | `category` | `tld`, `country_code`, `page` |
+| `walmart/review` | `product_id` | `tld`, `country_code`, `page`, `sort` (`relevancy`, `helpful`, `submission-desc`, `submission-asc`, `rating-desc`, `rating-asc`), `ratings` (e.g. `4,5`), `verified_purchase` |
+
+### eBay (5 credits)
+
+| Path | Required | Optional |
+|------|----------|----------|
+| `ebay/product` | `product_id` | `tld`, `country_code` |
+| `ebay/search/v2` | `query` | `tld`, `country_code`, `page`, `items_per_page` (`60`, `120`, `240`), `sort_by` (`best_match`, `ending_soonest`, `newly_listed`, `price_lowest`, `price_highest`, `distance_nearest`), `seller_id`, `condition`, `buying_format`, `show_only` |
+
+### Home Depot (10 credits)
+
+Covers homedepot.com (US).
+
+| Path | Required | Optional |
+|------|----------|----------|
+| `homedepot/search` | `search_term`, or `url` (a search `/s/` or category `/b/` page) | `page`, `sort_by` (`best_seller`, `most_popular`, `price_low_to_high`, `price_high_to_low`, `highest_rating`), `min_price`, `max_price` |
+| `homedepot/product` | one of `item_id`, `gtin`, `url` | |
+| `homedepot/reviews` | one of `item_id`, `gtin`, `url` | `page` (with `item_id`) |
+
+With `url`, the search endpoint ignores `page`, `sort_by` and the price filters. If several identifiers are sent, `url` takes priority, then `gtin`. To read every review, use `item_id` with `page`.
+
+```bash
+curl "https://api.scraperapi.com/structured/homedepot/search?api_key=YOUR_API_KEY&search_term=cordless+drill&sort_by=best_seller"
+curl "https://api.scraperapi.com/structured/homedepot/product?api_key=YOUR_API_KEY&item_id=320326855"
+```
+
+### Redfin
+
+| Path | Required | Optional |
+|------|----------|----------|
+| `redfin/forsale` | `url` (a property page) | `tld` (`com`, `ca`), `country_code`, `raw` |
+| `redfin/forrent` | `url` (a rental page) | `tld`, `country_code`, `raw` |
+| `redfin/search` | `url` (a search results page) | `tld`, `country_code` |
+| `redfin/agent` | `url` (an agent's business profile page) | `tld`, `country_code` |
+
+### AI Results (beta, 25 credits)
+
+These endpoints send a prompt to an AI search product and return its answer as structured JSON, with the sources it cites. They are in beta: success rate and response time can vary.
+
+**Use a client timeout of 200 seconds for these endpoints**, not the 70 seconds used elsewhere in this file. An answer can take a few minutes, and a request you cancel early is still charged.
+
+| Path | Product | Required | Optional |
+|------|---------|----------|----------|
+| `chatgpt/search/v1` | ChatGPT | `query` | `sources` (`true` requires cited sources; 75 credits), `include_html` |
+| `perplexity/search/v1` | Perplexity | `query` | `include_html` |
+| `google/gemini` | Gemini | `query` | `include_html` |
+| `google/aimode` | Google AI Mode | `query`, or `url` (a Google search URL that contains `udm=50`) | `tld`, `country_code`, `uule`, `hl`, `gl`, `include_html` |
+
+```bash
+curl "https://api.scraperapi.com/structured/perplexity/search/v1?api_key=YOUR_API_KEY&query=best+espresso+machine+under+500"
+curl "https://api.scraperapi.com/structured/chatgpt/search/v1?api_key=YOUR_API_KEY&query=best+espresso+machine+under+500&sources=true"
+```
+
+For classic organic results use `google/search`, not `google/aimode`. Docs: https://docs.scraperapi.com/structured-data-endpoints/ai-results
+
+### Structured endpoints with the Async API
+
+Every structured endpoint also works asynchronously. POST JSON to the same path on `async.scraperapi.com`, with `apiKey` in the body. For a batch, use the plural field: `asins`, `queries`, `urls`, `productIds`, `categories`.
+
+```bash
+curl -X POST "https://async.scraperapi.com/structured/amazon/product" \
+  -H "Content-Type: application/json" \
+  -d '{"apiKey": "YOUR_API_KEY", "asins": ["B07FTKQ97Q", "B09V3KXJPB"], "tld": "com"}'
+```
+
+Each job is then polled or delivered by webhook as in section 9. Docs for every endpoint: https://docs.scraperapi.com/structured-data-endpoints/overview
+
+---
+
+## 11. Crawler, DataPipeline and AI Parser
+
+| Product | Use it for | Start here |
+|---------|------------|------------|
+| Crawler | Every page of a site or section, following links, when you don't have the URLs. Results are delivered to a webhook. Set `max_depth` or `crawl_budget` to bound the job | `POST https://crawler.scraperapi.com/job` · https://docs.scraperapi.com/scraperapi-crawler-v2.0/introduction |
+| DataPipeline | Data on a schedule, from a list of up to 100,000 URLs, queries or product IDs, delivered to a webhook or downloaded from the dashboard | `https://datapipeline.scraperapi.com/api/projects` · https://docs.scraperapi.com/data-pipeline/what-is-datapipeline |
+| AI Parser | Repeatable structured extraction from pages that share a layout, on a site with no structured endpoint. The first parser is free; each additional one costs 30,000 credits | https://docs.scraperapi.com/ai-parser/overview-and-quickstart |
+
+Minimal crawl:
+
+```bash
+curl -X POST "https://crawler.scraperapi.com/job" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "api_key": "YOUR_API_KEY",
+    "start_url": "https://example.com/blog/",
+    "url_regexp_include": "(?<full_url>https?://example\\.com/blog/.*)",
+    "max_depth": 2,
+    "crawl_budget": 100,
+    "callback": {"type": "webhook", "url": "https://example.com/crawler-results"}
+  }'
+```
+
+`url_regexp_include` must use a named capture group: `(?<full_url>...)` for absolute URLs or `(?<relative_url>...)` for relative ones. `callback` is required. Free plans are limited to `max_depth: 1` and cannot schedule crawls.
+
+Minimal DataPipeline project (the project type defaults to `urls`):
+
+```bash
+curl -X POST "https://datapipeline.scraperapi.com/api/projects?api_key=YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"projectInput": {"type": "list", "list": ["https://example.com/"]}}'
+```
+
+---
+
+## More
+
+- Agent skills for each product and workflow: https://github.com/scraperapi/scraperapi-skills/tree/main/plugin/skills
+- Workflow integrations: n8n, Zapier, LangChain, LlamaIndex: https://docs.scraperapi.com/integrations/llm-integrations
+- Support: support@scraperapi.com

@@ -12,6 +12,8 @@ ScraperAPI's official Claude Code plugin — a growing library of agent skills t
 
 [Learn more about agent skills](https://agentskills.io/).
 
+Writing ScraperAPI code with an AI agent? Point it at [`llms.txt`](llms.txt), the reference for endpoints, parameters, costs and errors.
+
 ---
 
 ## Quick Start
