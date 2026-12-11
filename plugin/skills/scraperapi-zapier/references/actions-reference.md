@@ -25,7 +25,7 @@ a test request. Get it from `https://dashboard.scraperapi.com/`.
 ## Extract Data From URL (`dataExtraction`)
 
 Extract data from a single URL — HTML, Markdown, plain text, or parsed JSON.
-Handles proxies, browser rendering, and CAPTCHAs.
+Handles JavaScript rendering and retries.
 
 ### Input fields
 
@@ -33,10 +33,10 @@ Handles proxies, browser rendering, and CAPTCHAs.
 |-------|------|----------|-------|
 | **URL** | string | ✅ | The URL to extract data from, e.g. `https://example.com`. |
 | **Render JavaScript** | boolean | | Render the page with a headless browser before returning HTML. Use for JS-heavy pages. |
-| **Country Code** | string | | Lowercase two-letter code (`us`, `uk`, `de`) for geo-targeting. ScraperAPI uses `uk`, not `gb`. Sent lowercased. |
+| **Country Code** | string | | Lowercase two-letter code (`us`, `uk`, `de`) for the page as it appears in that country. ScraperAPI uses `uk`, not `gb`. Sent lowercased. |
 | **Device Type** | choice | | `desktop` (Desktop) or `mobile` (Mobile). |
-| **Premium Proxies** | boolean | | Premium residential/mobile proxies. **Mutually exclusive with Ultra Premium.** |
-| **Ultra Premium** | boolean | | Most advanced bypass. **Mutually exclusive with Premium.** |
+| **Premium Proxies** | boolean | | Request the page from one of the premium geolocations. **Mutually exclusive with Ultra Premium.** |
+| **Ultra Premium** | boolean | | Set only when the user asks for it. **Mutually exclusive with Premium.** |
 | **Output Format** | choice | | `markdown` / `text` / `csv` / `json`. Defaults to raw HTML. CSV/JSON require an autoparse-supported site. |
 | **Auto Parse** | boolean | | Return structured JSON for supported sites instead of HTML. |
 
@@ -48,10 +48,10 @@ Validation performed by the action:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `url` | string | The URL that was scraped (echoed back). |
+| `url` | string | The URL that was fetched (echoed back). |
 | `status_code` | integer | HTTP status ScraperAPI returned for the page. |
 | `content_type` | string | Content-Type header of the response. |
-| `body` | string | **The scraped content** — HTML, Markdown, text, or JSON per Output Format. |
+| `body` | string | **The fetched content** — HTML, Markdown, text, or JSON per Output Format. |
 
 Sample output:
 

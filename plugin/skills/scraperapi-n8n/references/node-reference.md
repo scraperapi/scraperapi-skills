@@ -48,14 +48,14 @@ All optional fields live inside the `apiOptionalParameters` collection.
 | `apiDesktopDevice` | no | boolean | Mutually exclusive with `apiMobileDevice` |
 | `apiMobileDevice` | no | boolean | Mutually exclusive with `apiDesktopDevice` |
 | `apiOutputFormat` | no | enum | `html` (default), `markdown`, `text`, `csv`, `json`. `csv` and `json` require an autoparse-supported site. |
-| `apiPremium` | no | boolean | Mutually exclusive with `apiUltraPremium` |
-| `apiRender` | no | boolean | JS rendering. 10 credits per request instead of 1. |
-| `apiUltraPremium` | no | boolean | Highest-tier proxies. 30 credits per request (75 with render). |
+| `apiPremium` | no | boolean | Request the page from one of the premium geolocations. Mutually exclusive with `apiUltraPremium` |
+| `apiRender` | no | boolean | For pages that build their content with JavaScript. 10 credits per request instead of 1. |
+| `apiUltraPremium` | no | boolean | Set only when the user asks for it. 30 credits per request (75 with render). |
 | `apiFollowRedirect` | no | boolean | Follow HTTP redirects. Default `true`. |
 | `apiKeepHeaders` | no | boolean | Forward your custom request headers. Not available with Ultra Premium. |
 | `apiCustomHeaders` | no | fixedCollection | Custom request headers (`header[]` of `{name, value}`). Providing any header auto-enables `apiKeepHeaders`. Ignored with Ultra Premium. |
 | `apiRetry404` | no | boolean | Retry requests returning HTTP 404. Not available with Premium/Ultra Premium. |
-| `apiSessionNumber` | no | number | Reuse a proxy session (integer). Not available with Premium/Ultra Premium. |
+| `apiSessionNumber` | no | number | Session number (integer), to keep several requests in one session. Not available with Premium/Ultra Premium. |
 | `apiZipCode` | no | string | US ZIP code for Amazon location-specific results (Amazon US only). |
 | `apiWaitForSelector` | no | string | CSS selector to wait for before returning the page. **Implies Render.** |
 | `apiInstructionSet` | no | json | JSON array of rendering instructions (e.g. click, wait_for_event), sent as the `x-sapi-instruction_set` header. **Implies Render.** |
@@ -197,7 +197,7 @@ admin.
 | `crawlerCrawlBudget` | one of | number | Cap on credits this job may consume |
 | `crawlerUrlRegexpInclude` | yes | string | Defaults to `.*`. Crawl all links matching this regex. |
 | `crawlerCallbackUrl` | yes | string | Webhook URL where results are POSTed. Must be reachable from ScraperAPI. |
-| `crawlerOptionalParameters.crawlerApiParameters.*` | no | object | Per-page scrape settings with `crawlerApi*` prefix: `crawlerApiAutoparse`, `crawlerApiCountryCode`, `crawlerApiDesktopDevice`, `crawlerApiMobileDevice`, `crawlerApiOutputFormat`, `crawlerApiPremium`, `crawlerApiRender`, `crawlerApiUltraPremium`, `crawlerApiFollowRedirect`, `crawlerApiKeepHeaders`, `crawlerApiRetry404`, `crawlerApiSessionNumber`. (Note: the crawler block has no zip / custom-headers / instruction-set / wait-for-selector equivalents — those are `api`-only.) |
+| `crawlerOptionalParameters.crawlerApiParameters.*` | no | object | Per-page fetch settings with `crawlerApi*` prefix: `crawlerApiAutoparse`, `crawlerApiCountryCode`, `crawlerApiDesktopDevice`, `crawlerApiMobileDevice`, `crawlerApiOutputFormat`, `crawlerApiPremium`, `crawlerApiRender`, `crawlerApiUltraPremium`, `crawlerApiFollowRedirect`, `crawlerApiKeepHeaders`, `crawlerApiRetry404`, `crawlerApiSessionNumber`. (Note: the crawler block has no zip / custom-headers / instruction-set / wait-for-selector equivalents — those are `api`-only.) |
 | `crawlerOptionalParameters.crawlerEnabled` | no | boolean | `false` creates the config but doesn't run it. Default `true`. |
 | `crawlerOptionalParameters.crawlerScheduleInterval` | no | enum | `once`, `hourly`, `daily`, `weekly`, `monthly` |
 | `crawlerOptionalParameters.crawlerScheduleName` | no | string | Identifies the schedule in the ScraperAPI dashboard |
@@ -226,7 +226,7 @@ service (`https://aiparser.scraperapi.com`); generation is **asynchronous**.
 | `aiParserCreate` (default) | Create a parser from 1–3 example URLs | `aiParserName`, `aiParserUrls` |
 | `aiParserGet` | Fetch a parser's status/fields | `aiParserId` |
 | `aiParserList` | List all parsers | *(none)* |
-| `aiParserParse` | Scrape + parse a URL with a parser | `aiParserId`, `aiParserUrl` |
+| `aiParserParse` | Fetch + parse a URL with a parser | `aiParserId`, `aiParserUrl` |
 | `aiParserUpdate` | Add/modify/rename/remove fields | `aiParserId` (+ ≥1 edit field) |
 | `aiParserDelete` | Delete a parser and all versions | `aiParserId` |
 
@@ -252,7 +252,7 @@ Adding/modifying fields via `aiParserUpdate` triggers a new version
 | `aiParserScraperParams` | create, parse | collection | Fetch options — see below |
 | `aiParserId` | get, parse, update, delete | string (req) | Parser id from create |
 | `aiParserVersion` | get, parse, update | number | `-1` (default) = latest |
-| `aiParserUrl` | parse | string (req) | Target URL to scrape + parse |
+| `aiParserUrl` | parse | string (req) | Target URL to fetch + parse |
 | `aiParserAddFields` | update | fixedCollection | `field[]` of `{name, description, type, selector}` (async regen) |
 | `aiParserModifyFields` | update | fixedCollection | Same shape (async regen) |
 | `aiParserRenameFields` | update | fixedCollection | `field[]` of `{name, new_name}` (immediate) |

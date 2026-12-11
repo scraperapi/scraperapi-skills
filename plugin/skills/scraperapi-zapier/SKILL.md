@@ -2,12 +2,12 @@
 name: scraperapi-zapier
 description: >
   Guide users to build Zaps that use the official ScraperAPI Zapier
-  integration. Use this skill whenever the user wants to add web scraping,
+  integration. Use this skill whenever the user wants to add web page data,
   SERP data, or e-commerce data to a Zapier workflow through ScraperAPI —
   even when they don't say "skill" or name the integration. Triggers
-  include: "build a Zap that scrapes Amazon prices and emails me", "connect
-  ScraperAPI to Zapier", "automate a daily Google search scrape in Zapier",
-  "use ScraperAPI in a Zap to enrich new leads from a webhook", "how do I
+  include: "build a Zap that checks Amazon prices and emails me", "connect
+  ScraperAPI to Zapier", "automate a daily Google search in Zapier",
+  "use ScraperAPI in a Zap to look up company data from a webhook", "how do I
   add ScraperAPI as a step in my Zap", "Zapier workflow to crawl a site
   with ScraperAPI", "extract data from a URL inside Zapier". Produces a
   step-by-step build guide for the Zap editor, since Zapier integrations
@@ -46,15 +46,15 @@ trigger that matches the user's intent:
 
 | The user wants to… | Use this trigger (step 1) |
 |--------------------|---------------------------|
-| Scrape on a schedule (hourly/daily/weekly) | **Schedule by Zapier** |
-| Scrape on demand from an incoming request | **Webhooks by Zapier → Catch Hook** |
-| Scrape each row of a list | **Google Sheets / Airtable** (New/Updated Row) |
-| Scrape when something happens in another app | that app's native trigger (new email, new form entry, etc.) |
+| Fetch on a schedule (hourly/daily/weekly) | **Schedule by Zapier** |
+| Fetch on demand from an incoming request | **Webhooks by Zapier → Catch Hook** |
+| Fetch each row of a list | **Google Sheets / Airtable** (New/Updated Row) |
+| Fetch when something happens in another app | that app's native trigger (new email, new form entry, etc.) |
 | Just test an action once, no real trigger | **Schedule by Zapier** — its test always returns a record |
 
-If the user says "I want a Zap that scrapes X" without naming a trigger, ask
+If the user says "I want a Zap that fetches X" without naming a trigger, ask
 what should *kick it off*, or default to **Schedule by Zapier** for recurring
-jobs and **Webhooks by Zapier (Catch Hook)** for on-demand/enrichment jobs.
+jobs and **Webhooks by Zapier (Catch Hook)** for on-demand lookups.
 
 ## Prerequisites the user must have
 
@@ -74,7 +74,7 @@ to `https://zapier.com/apps/scraperapi/integrations`.
 
 | Action (label in the editor) | `key` | Use when |
 |-------------------------------|-------|----------|
-| **Extract Data From URL** | `dataExtraction` | Fetch any single URL and get its HTML / Markdown / text / parsed JSON. The general-purpose scrape. |
+| **Extract Data From URL** | `dataExtraction` | Fetch any single URL and get its HTML / Markdown / text / parsed JSON. The general-purpose fetch. |
 | **Get Structured Data** | `getStructuredData` | Get clean, pre-parsed JSON from a supported site (Amazon, Google, eBay, Walmart, Redfin). No HTML parsing needed. |
 | **Create Crawler Job** | `crawlerCreateJob` | Follow links from a start URL across many pages, streaming each page to a webhook. |
 | **Get Crawler Job Status** | `crawlerGetJobStatus` | Check progress/counters of a crawler job by its Job ID. |
@@ -93,27 +93,29 @@ verbatim in the editor.
 
 ## Action 1 — Extract Data From URL
 
-The workhorse. Give it a **URL** (required); everything else is optional
-escalation:
+The workhorse. Give it a **URL** (required); everything else is optional.
+Set the options when you build the step, for the content the Zap needs:
 
-- **Render JavaScript** — turn on when the page loads content via JS (React/
-  Vue/infinite-scroll). Costs more credits.
+- **Render JavaScript** — turn on when the page builds its content with
+  JavaScript (React/Vue/infinite-scroll). 10 credits instead of 1.
 - **Country Code** — lowercase two-letter code (`us`, `uk`, `de`) for
-  geo-targeting. Note ScraperAPI uses `uk`, not `gb`, for the United Kingdom.
-- **Device Type** — Desktop or Mobile.
-- **Premium Proxies** / **Ultra Premium** — escalate for protected sites.
-  They are **mutually exclusive** — enabling both fails validation.
+  the page as it appears in that country. Note ScraperAPI uses `uk`, not `gb`, for the United Kingdom.
+- **Device Type** — the Desktop or Mobile version of the page.
+- **Premium Proxies** (the field's label in the editor) — request the page
+  from one of the premium geolocations. **Ultra Premium** — only when the user
+  asks for it. They are **mutually exclusive** — enabling both fails validation.
 - **Output Format** — Markdown / Text / CSV / JSON. Defaults to raw HTML.
   Markdown or Text is much smaller than HTML and easier to feed into an
   email or an AI step downstream.
 - **Auto Parse** — return structured JSON for autoparse-supported sites.
 
-Output fields: `url`, `status_code`, `content_type`, `body`. The scraped
+Output fields: `url`, `status_code`, `content_type`, `body`. The fetched
 content is in **`body`** — map that into the next step.
 
-Escalation ladder (cheapest first): plain → **Render** → **Premium** →
-**Premium + Render** → **Ultra Premium**. Start cheap; only escalate if the
-page comes back blocked or empty. See credit costs below.
+If the step fails, the Zap run shows the status code. Report it and stop; do not
+switch options on to get a different result. A `200` with an empty `body` means
+the content is built with JavaScript: turn on **Render JavaScript**. See credit
+costs below.
 
 ## Action 2 — Get Structured Data
 
@@ -148,7 +150,7 @@ Supported operations at a glance:
 ## Actions 3–5 — the Crawler
 
 The Crawler follows links from a starting URL. It does **not** return the
-scraped pages to the Zap. **Create Crawler Job** returns a `jobId` and
+fetched pages to the Zap. **Create Crawler Job** returns a `jobId` and
 `status: initiated` immediately; each crawled page is POSTed to a **callback
 webhook** as the crawl progresses.
 
@@ -207,13 +209,13 @@ the user to run the test before mapping fields downstream.
 - Common downstream steps: **Filter by Zapier** (only continue if a price
   changed / status is 200), **Formatter by Zapier** (extract a number, format
   a date), **Google Sheets** (append a row), **Gmail/Slack** (notify), or an
-  AI step (summarize the scraped text).
+  AI step (summarize the fetched text).
 
 ## Common Zap patterns
 
 Match the user's request to one of these before inventing something complex.
 
-### Scheduled monitor — recurring scrape → check → notify
+### Scheduled monitor — recurring fetch → check → notify
 
 ```
 Schedule by Zapier (e.g. every day)
@@ -224,7 +226,7 @@ Schedule by Zapier (e.g. every day)
 
 Great for price tracking, SERP monitoring, availability checks.
 
-### On-demand enrichment — incoming request → scrape → respond/store
+### On-demand lookup — incoming request → fetch → respond/store
 
 ```
 Webhooks by Zapier (Catch Hook)
@@ -234,10 +236,10 @@ Webhooks by Zapier (Catch Hook)
   → write to CRM / append to Sheet / Slack
 ```
 
-Useful for lead enrichment and on-demand lookups. Webhook payload fields are
+Useful for company research and on-demand lookups. Webhook payload fields are
 mapped straight into the ScraperAPI action's input.
 
-### List fan-out — scrape every row of a sheet
+### List fan-out — fetch every row of a sheet
 
 ```
 Google Sheets (New or Updated Row)  [or Airtable]
@@ -257,7 +259,7 @@ Catch Hook receives each page.
 ## Credit budgeting — warn the user
 
 ScraperAPI charges credits per successful request. A scheduled or list-driven
-Zap can burn credits quietly. When a Zap scrapes many URLs per run or runs
+Zap can burn credits quietly. When a Zap fetches many URLs per run or runs
 frequently, estimate the per-run and monthly cost in your reply.
 
 | Setting | Approx credits per request |
@@ -270,9 +272,9 @@ frequently, estimate the per-run and monthly cost in your reply.
 | Ultra Premium + Render | 75 |
 | Structured Data endpoint | the site's rate: 5 for Amazon/Walmart/eBay, 25 for Google |
 
-Those are normal-site costs. Some sites cost more per request: Amazon, Walmart
-and eBay 5, Google and Bing 25, LinkedIn 30, sites behind Cloudflare/DataDome/
-PerimeterX/Akamai 10. `200` and `404` responses are charged; failed (`500`)
+Those are the costs on most sites. Some sites cost more per request: Amazon, Walmart
+and eBay 5, Home Depot and some other sites 10, Google and Bing 25. `200` and `404`
+responses are charged; failed (`500`)
 requests are not. For current pricing, link to
 `https://docs.scraperapi.com/getting-started/quick-start/credits-and-requests-costs`.
 
@@ -289,7 +291,7 @@ requests are not. For current pricing, link to
 
 ```
 ❌ Premium Proxies = Yes  AND  Ultra Premium = Yes   → validation error
-✅ Pick one. Ultra Premium is the strongest tier; use it alone.
+✅ Pick one.
 ```
 
 ### Country code as `gb` instead of `uk`

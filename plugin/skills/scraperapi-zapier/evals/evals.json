@@ -15,7 +15,7 @@
     },
     {
       "id": 3,
-      "prompt": "In Zapier, when a new row is added to my Google Sheet with a URL, I want to scrape that page and put the text back in the row. The pages are JavaScript-heavy React sites.",
+      "prompt": "In Zapier, when a new row is added to my Google Sheet with a URL, I want to fetch that page and put the text back in the row. The pages are JavaScript-heavy React sites.",
       "expected_output": "A build guide: Google Sheets New/Updated Row trigger, ScraperAPI Extract Data From URL with URL mapped from the row and Render JavaScript enabled, output_format markdown/text to keep the body small, then Google Sheets update-row mapping body back. Mentions credit cost of render.",
       "files": []
     }

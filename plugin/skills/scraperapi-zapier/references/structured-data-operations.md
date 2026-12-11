@@ -13,7 +13,7 @@ the dynamic form). Field **labels** are what the user sees in the editor. The
 Two optional fields are shared by almost every operation:
 
 - **TLD** — top-level domain (e.g. `com`, `co.uk`, `de`).
-- **Country Code** — two-letter ISO country code for geo-targeting.
+- **Country Code** — two-letter ISO country code: results as they appear in that country.
 - **Output Format** — `JSON` (default) or `CSV`. (Redfin operations don't
   offer this; they use a **Raw** toggle instead.)
 
