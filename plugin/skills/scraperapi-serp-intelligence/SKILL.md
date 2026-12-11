@@ -43,19 +43,19 @@ These tools come from the ScraperAPI MCP server. Their full names carry a prefix
 | `scrape` | Full page content for a specific URL — use to read AI Overview citations or examine top-ranking content structure |
 
 ### Render guidance for `scrape`
-When calling `scrape`, set `render=true` and `premium=true` for any page that requires JavaScript to display content — Google search result pages, LinkedIn profiles, Crunchbase, React/SPA-based sites (e.g. G2 grids). Use standard (no render flags) for static HTML pages: news articles, Wikipedia, company homepages, GitHub, and most `/pricing` pages.
+When calling `scrape`, set `render=true` for any page that builds its content with JavaScript: Google search result pages and single-page apps. Use no flags for static HTML pages: news articles, Wikipedia, company homepages, and most `/pricing` pages.
 
 ### Structured parser limitations for `google_search`
 The `google_search` tool returns parsed JSON, not raw HTML. Its parser does not reliably handle all SERP result types. Known gaps:
 
 - **Sitelinks blocks** — A result with sitelinks (sub-links to Careers, About, Contact, etc.) is typically the #1 organic result for a brand query. The parser often drops it entirely, causing organic positions to start at #4 or #5. This does NOT mean positions 1–3 are occupied by a knowledge panel or other feature — they may simply have been dropped by the parser.
 - **Knowledge panels** — May be partially or fully absent from structured output.
-- **AI Overviews** — May be detected but with empty content (use the scrape fallback in this case).
+- **AI Overviews** — May be detected but with empty content (use the rendered-page fallback in this case).
 
-**When organic results don't start at position 1, always follow up with a rendered scrape of the Google search URL to confirm what is actually above the fold:**
+**When organic results don't start at position 1, always follow up with a rendered fetch of the Google search URL to confirm what is actually above the fold:**
 
 ```
-scrape  url="https://www.google.com/search?q=[url-encoded-query]"  render=true  premium=true
+scrape  url="https://www.google.com/search?q=[url-encoded-query]"  render=true
 ```
 
 Read the returned HTML visually to identify any results the structured parser missed. Never assume missing positions are explained by SERP features — verify first.
@@ -76,8 +76,8 @@ For every SERP intelligence request:
 
 - **Parallelize** — Issue all independent `google_search` calls in a single response turn, not sequentially.
 - **Be efficient** — A Keyword Scan uses 1 call per keyword plus up to 2 follow-up calls. A Keyword Set Analysis uses 1 per keyword plus up to 3 follow-up calls for the highest-signal findings.
-- **Budget credits** — Google and Bing calls cost 25 credits each, Amazon/Walmart/eBay 5, LinkedIn 30 ([credit costs](https://docs.scraperapi.com/getting-started/quick-start/credits-and-requests-costs)). A 20-keyword scan is ~500 credits in searches alone, and a rendered Google fallback costs more than a structured search. Tell the user the estimate before scans over ~10 keywords.
-- **Handle failures honestly** — If a SERP returns empty or features are unconfirmed, say so. Never infer SERP state from training knowledge.
+- **Budget credits** — Google and Bing calls cost 25 credits each, Amazon/Walmart/eBay 5 ([credit costs](https://docs.scraperapi.com/getting-started/quick-start/credits-and-requests-costs)). A 20-keyword scan is ~500 credits in searches alone, and a rendered Google fallback costs more than a structured search. Tell the user the estimate before scans over ~10 keywords.
+- **Handle failures honestly** — If a SERP returns empty or features are unconfirmed, say so. If a call returns an error status, report it; for `429` or `500` you may retry the same call once, and you never change parameters to get a different result. Never infer SERP state from training knowledge.
 - **Cite every data point** — Include the exact query run. Users must be able to trace every claim.
 - **Date-stamp every report** — Include "Data collected on [date]" so users know freshness.
 
@@ -101,11 +101,11 @@ google_shopping  query="[keyword]"
 # If a news pack appears, confirm freshness signal with:
 google_news  query="[keyword]"
 
-# If an AI Overview appears and citations are visible, scrape a cited source:
+# If an AI Overview appears and citations are visible, fetch a cited source:
 scrape  url="[cited-source-url]"
 
 # AI Overview fallback — if ai_box is detected but content is empty:
-scrape  url="https://www.google.com/search?q=[url-encoded-keyword]"  render=true  premium=true
+scrape  url="https://www.google.com/search?q=[url-encoded-keyword]"  render=true
 # Parse returned HTML for AI Overview text and source citations.
 # If still unrecoverable, flag as "AI Overview detected, content unconfirmed" — never assume absent.
 ```
@@ -334,6 +334,6 @@ scrape  url="[cited-source-url]"
 2. **AI Overview presence is the first thing to check.** For every keyword, determine AI Overview presence before commenting on organic rank. Rank without this context is incomplete.
 3. **Intent comes from what the SERP shows, not the query text.** Read the evidence — features present, content formats in top results — before classifying. Do not guess from keyword phrasing alone.
 4. **Effective visibility is not the same as rank.** Always translate position into a visibility level given the features above organic. A practitioner who sees "you rank #2" without knowing there's a full-viewport AI Overview above position one is making decisions with incomplete information.
-5. **What the data can't tell you belongs in Data Notes.** Historical trends, CTR, impressions, backlinks, Core Web Vitals — none are derivable from SERP scraping. Say so, and point to the right tool: Search Console for CTR and impressions, Ahrefs/Semrush for historical rank and backlinks, PageSpeed Insights for CWV.
+5. **What the data can't tell you belongs in Data Notes.** Historical trends, CTR, impressions, backlinks, Core Web Vitals — none are derivable from SERP data. Say so, and point to the right tool: Search Console for CTR and impressions, Ahrefs/Semrush for historical rank and backlinks, PageSpeed Insights for CWV.
 6. **Don't run unbounded queries.** For keyword sets over 20, ask the user to prioritize. Document the keyword budget used in every report.
 7. **Separate data from interpretation.** Clearly distinguish what was returned by the tool from what Claude inferred.

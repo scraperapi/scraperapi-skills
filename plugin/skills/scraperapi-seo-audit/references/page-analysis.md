@@ -1,8 +1,8 @@
 # Page Analysis Checklist
 
-What to extract and evaluate when scraping a page during the audit.
+What to extract and evaluate when fetching a page during the audit.
 
-## How to scrape
+## How to fetch
 
 Use two calls per page when time allows; one call for audits with many pages:
 
@@ -77,7 +77,7 @@ Common types and when they matter:
 
 1. `noindex` meta tag on a page that should rank
 2. Missing `<title>` or `<h1>`
-3. Canonical pointing to a different URL than the one scraped
+3. Canonical pointing to a different URL than the one fetched
 4. No schema where all competitors have it
 5. Thin content (<300 words for pages targeting informational keywords)
 6. Page clearly not matching search intent for its target keyword
