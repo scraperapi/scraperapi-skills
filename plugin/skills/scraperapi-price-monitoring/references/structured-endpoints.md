@@ -106,7 +106,7 @@ Across all three endpoints: the country code drives the marketplace, and the mar
 
 | Symptom | Likely cause | Action |
 |---------|--------------|--------|
-| 200 response but `pricing` / `price` field is empty | Product page rendered but price was unavailable (genuinely out of stock, or A/B layout) | Retry once with `&premium=true`. If still empty, record price as `null` with `availability: "unavailable"`. |
+| 200 response but `pricing` / `price` field is empty | Product page rendered but price was unavailable (genuinely out of stock, or A/B layout) | Record price as `null` with `availability: "unavailable"`. Do not retry with other parameters. |
 | Amazon `pricing` is a range (`"$39.99 - $49.99"`) | Multi-variant listing without a default selection | Note the range in the report and ask the user which variant to track via ASIN of the specific variant. |
 | Walmart 200 with a redirect-page title | URL stale, product moved | Mark `removed`. |
 | Google Shopping returns very different `source` for the same query across runs | Google rotates results | Always record `source` in the baseline; track per-retailer rather than per-query when stability matters. |
@@ -115,6 +115,6 @@ Across all three endpoints: the country code drives the marketplace, and the mar
 
 ## Public docs
 
-- All structured endpoints: https://docs.scraperapi.com/python/making-requests/structured-data-collection-method
+- All structured endpoints: https://docs.scraperapi.com/structured-data-endpoints/overview
 - API reference: https://docs.scraperapi.com/
 - Dashboard / credit usage: https://dashboard.scraperapi.com/

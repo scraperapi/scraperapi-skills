@@ -23,7 +23,7 @@ metadata:
 
 # ScraperAPI SEO Audit
 
-Live SEO analysis powered by ScraperAPI's real-time SERP and scraping tools. It needs the ScraperAPI MCP server connected with the user's API key; if `google_search` and `scrape` aren't among your tools, tell the user to connect the server first. The approach is outside-in: start with what Google is actually showing, then scrape pages to explain why.
+Live SEO analysis powered by ScraperAPI's real-time SERP and page fetch tools. It needs the ScraperAPI MCP server connected with the user's API key; if `google_search` and `scrape` aren't among your tools, tell the user to connect the server first. The approach is outside-in: start with what Google is actually showing, then fetch pages to explain why.
 
 **You, Claude, make the tool calls yourself.** Call the MCP tools, read the results, and report findings. The user asked for an audit, so code or instructions for running the calls themselves would hand the work back to them.
 
@@ -42,7 +42,7 @@ These tools come from the ScraperAPI MCP server. Their full names carry a prefix
 | `google_news` | Brand and topic mentions with dates, for E-E-A-T and freshness signals. Filter by date with `timePeriod` (`1M`, `1Y`) or `dateRangeStart`/`dateRangeEnd`. |
 
 ### Render guidance for `scrape`
-Start without flags: static HTML (WordPress, most marketing sites, news articles) works that way and costs 1 credit. If the returned HTML has an empty `<head>` or missing body content, the page builds itself with JavaScript (React/Next.js apps, SPAs): retry with `render: true` (10 credits). Add `premium: true` as well (25 credits together) only if the rendered request is still blocked. Note any escalation in the report.
+Static HTML (WordPress, most marketing sites, news articles) needs no flags and costs 1 credit. If a `200` response has an empty `<head>` or missing body content, the page builds itself with JavaScript (React/Next.js apps, SPAs): fetch it again with `render: true` (10 credits). Note in the report which pages needed rendering; it is an SEO finding in itself.
 
 ---
 
@@ -63,9 +63,9 @@ For every SEO audit request:
 
 - **Parallelize** — Within each stage, issue all tool calls in a single response turn; calls made one at a time make the audit several times slower.
 - **Call budget** — Mode A: up to 12 tool calls. Mode B: up to 30. Page 2–3 searches (Stage 2) count toward the budget. If you need more, tell the user and ask how to prioritize.
-- **Credit budget** — From the [public credit costs](https://docs.scraperapi.com/getting-started/quick-start/credits-and-requests-costs): each `google_search` or `google_news` call costs 25 credits; a page costs 1 on an ordinary site, 10 on a bot-protected one or with `render`, 25 with `render` + `premium`. Mode A is roughly 125–300 credits and Mode B 200–450, mostly from searches; each page-2/3 search adds 25. Tell the user the estimate before starting.
+- **Credit budget** — From the [public credit costs](https://docs.scraperapi.com/getting-started/quick-start/credits-and-requests-costs): each `google_search` or `google_news` call costs 25 credits; a page costs 1 on most sites (some cost 10), and 10 with `render`. Mode A is roughly 125–300 credits and Mode B 200–450, mostly from searches; each page-2/3 search adds 25. Tell the user the estimate before starting.
 - **Geo-target every search** — Pass the target market's `countryCode` and `gl` to every `google_search` and `google_news` call, brand queries included. Rankings differ by country, so a result without the right country tells the user little.
-- **Handle render failures** — If a page returns empty or near-empty content, retry once with `render: true`, then with `premium: true` added (see [Render guidance](#render-guidance-for-scrape)).
+- **Handle empty pages and errors** — If a page returns `200` with empty or near-empty content, fetch it once more with `render: true` (see [Render guidance](#render-guidance-for-scrape)). If a call returns an error status, report the status, skip that page and list it in the report; for `429` or `500` you may retry the same call once. Do not change parameters to get a different result.
 - **Cite every finding** — Include the exact query or URL. Users must be able to trace every claim back to a tool call.
 - **Date-stamp every report** — Include "Audited: [date]" so users know how fresh the data is.
 
@@ -78,7 +78,7 @@ Check the user's request for these four parameters. Infer what you can from cont
 | Parameter | Default if not specified | When to ask |
 |-----------|--------------------------|-------------|
 | **Site URL** | — | Always ask if not provided |
-| **Target keywords** | Infer from homepage content after scraping | Confirm inferred keywords before proceeding |
+| **Target keywords** | Infer from homepage content after fetching it | Confirm inferred keywords before proceeding |
 | **Target market / geography** | United States | Ask unless the request or the site makes it clear (a `.co.uk` domain, prices in euros, "we only sell in Canada"). A UK site's rankings on google.com tell you little. |
 | **Audit scope** | Mode B (site-wide) for bare domains; Mode A (single-page) for full URL paths | Ask only if genuinely ambiguous |
 
@@ -181,19 +181,19 @@ Report other SERP features (featured snippet, AI Overview, shopping or local res
 
 If the site ranks outside position 10, search pages 2–3 (`start: 10`, `start: 20`) before classifying it as "not ranking". Each extra page is another 25-credit call that counts toward the call budget, so do it only for keywords where the site isn't in the top 10. Extract the top 3 organic competitors per keyword (excluding Wikipedia/Reddit unless they consistently outrank the target) — these feed Stage 4.
 
-Read `references/serp-playbook.md` for extraction fields and geo-targeting parameters.
+Read `references/serp-playbook.md` for extraction fields and country parameters.
 
 ### Stage 3 — On-Page Analysis
 **What it answers**: "What signals is Google reading from these pages?"
 
-Scrape each target page with `outputFormat: "html"` for precise signal extraction, then `outputFormat: "markdown"` for content depth. For each page extract and evaluate: title tag (present, keyword-included, 50–60 chars, unique across site), meta description (present, compelling, 150–160 chars), H1 (exactly one, includes keyword, matches intent), H2/H3 hierarchy (logical, covers subtopics competitors rank for), schema markup types (`<script type="application/ld+json">`), internal links, image alt text, approximate word count.
+Fetch each target page with `scrape` and `outputFormat: "html"` for precise signal extraction, then `outputFormat: "markdown"` for content depth. For each page extract and evaluate: title tag (present, keyword-included, 50–60 chars, unique across site), meta description (present, compelling, 150–160 chars), H1 (exactly one, includes keyword, matches intent), H2/H3 hierarchy (logical, covers subtopics competitors rank for), schema markup types (`<script type="application/ld+json">`), internal links, image alt text, approximate word count.
 
 Read `references/page-analysis.md` for the full extraction checklist.
 
 ### Stage 4 — Competitor Gap Analysis
 **What it answers**: "What are the top-ranking pages doing that this site isn't?"
 
-Take the top 2–3 competitors from Stage 2 per keyword. Scrape them with the same checklist from Stage 3. Compare: schema types in use, H2 topic coverage, content depth (word count), SERP features owned (featured snippet, PAA). Flag patterns appearing across all top-ranking pages — these are the highest-signal gaps, because they reflect what Google has repeatedly rewarded for this intent.
+Take the top 2–3 competitors from Stage 2 per keyword. Fetch them and apply the same checklist from Stage 3. Compare: schema types in use, H2 topic coverage, content depth (word count), SERP features owned (featured snippet, PAA). Flag patterns appearing across all top-ranking pages — these are the highest-signal gaps, because they reflect what Google has repeatedly rewarded for this intent.
 
 ### Stage 5 — Brand & Freshness Signals
 **What it answers**: "Does Google have reason to trust this site?"

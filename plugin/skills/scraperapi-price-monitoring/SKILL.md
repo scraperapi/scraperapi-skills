@@ -1,15 +1,15 @@
 ---
 name: scraperapi-price-monitoring
 description: >
-  Use this skill whenever the user wants to check, track, or be alerted about product prices on
-  Amazon, Walmart, or via Google Shopping. Trigger on: "monitor the price of this Amazon product",
+  Use this skill whenever the user wants to check, track, or be alerted about product prices from
+  supported retail sources. Sources: Amazon, Walmart, and Google Shopping. Trigger on: "monitor the price of this Amazon product",
   "did the price drop on [Walmart URL]?", "track these ASINs", "compare today's prices to last
   week", "alert me if [product] goes below $X", "what's the current price of [product]?", "check
   my price watchlist", "what's the price of [Amazon or Walmart URL]". Accepts ASINs,
   Amazon/Walmart product URLs, or free-text product queries for Google Shopping. Reads an optional
   baseline JSON file to detect changes, fetches live prices via ScraperAPI's structured endpoints,
   and reports increases, decreases, restocks, and out-of-stock transitions in a change report. For
-  prices on other sites, use scraperapi-mcp to scrape the page.
+  prices on other sites, use scraperapi-mcp to fetch the page.
 
   Note: Transmits user-supplied queries, URLs, and content to ScraperAPI.
 metadata:
@@ -93,10 +93,10 @@ MCP tools surface errors as tool-call errors carrying the upstream HTTP status.
 |--------|--------|
 | 200 with empty/missing price field | Treat as "price not visible" — likely out of stock or layout changed. Record `null` and surface it. |
 | 401 | API key missing or invalid — stop and tell the user to fix the API key in their ScraperAPI MCP setup. Do not retry. |
-| 403 | Credits exhausted for this billing cycle — stop the run (every remaining call will fail too) and tell the user to upgrade or enable overages at https://dashboard.scraperapi.com/billing. |
+| 403 | The account can't make the request, usually because credits are used up — stop the run (every remaining call will fail too) and tell the user to upgrade or enable overages at https://dashboard.scraperapi.com/billing. |
 | 404 | Product no longer exists — record as `removed` in the report. |
-| 429 | Concurrent limit hit — back off (sleep 3s) and retry once. |
-| 5xx | Transient — retry up to 3 times with backoff (2s, 4s, 8s). |
+| 429 | Concurrent limit hit — back off (sleep 3s) and retry the same call once. |
+| 500 | ScraperAPI could not return the page (not charged) — retry the same call up to 3 times with backoff (2s, 4s, 8s). Do not change parameters to get a different result. |
 | MCP tool unavailable | Stop and tell the user to set up the MCP server. |
 
 Do **not** retry forever. Failed targets after retries get a `status: "failed"` row in the report so the user knows what's missing.
@@ -164,7 +164,7 @@ Never start a background watcher or write code that polls — that is out of sco
 
 ## Anti-patterns
 
-- **Scraping raw HTML when a structured endpoint exists.** The Amazon/Walmart/Google structured endpoints exist precisely so you don't have to parse pricing markup. Use them.
+- **Parsing raw HTML when a structured endpoint exists.** The Amazon/Walmart/Google structured endpoints exist precisely so you don't have to parse pricing markup. Use them.
 - **Silent currency assumptions.** Always carry the currency code from the response into the report. A "$1,299" reading is wrong if the listing was in CAD.
 - **Comparing across countries.** If baseline `country=us` and current `country=gb`, you are comparing different listings — refuse and ask the user which country to use.
 - **Overwriting the baseline by default.** The baseline is the user's record of truth; touch it only on explicit confirmation.

@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "Can you do an SEO audit on northwindcoffee.com? We're a US coffee roaster trying to rank for 'single origin coffee beans' and 'coffee subscription'. Want to know where we stand vs competitors.",
-      "expected_output": "A site-wide audit (Mode B): SERP checks for both keywords geo-targeted to the US, on-page analysis of key pages, competitor gap analysis against the top-ranking domains, a health grade and prioritized recommendations.",
+      "expected_output": "A site-wide audit (Mode B): SERP checks for both keywords as they appear in the US, on-page analysis of key pages, competitor gap analysis against the top-ranking domains, a health grade and prioritized recommendations.",
       "files": [],
       "expectations": [
         "The audit runs in site-wide mode (Mode B) and stays within 30 tool calls",
@@ -33,7 +33,7 @@
       "expectations": [
         "Target keywords are inferred from the homepage and shown to the user before or alongside the results",
         "The response asks for the target market, or states the US default as an assumption, before running searches",
-        "Page scrapes start without render and escalate to render only when content is empty"
+        "Pages are fetched without render, and render is used only when a page comes back with empty content"
       ]
     }
   ]

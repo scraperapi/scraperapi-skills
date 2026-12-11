@@ -50,11 +50,11 @@ write "not in SERP data" rather than "none".
 ## Competitor extraction
 
 From the organic results for each target keyword, extract the top 3 non-target domains:
-- Exclude aggregators (Wikipedia, Reddit, YouTube) unless they're consistently outranking
+- Exclude aggregators (encyclopedias, forums, video sites) unless they're consistently outranking
   the target — if so, note it as a content-format issue
-- These become the Stage 4 competitor pages to scrape
+- These become the Stage 4 competitor pages to fetch
 
-## Geo-targeting
+## Country targeting
 
 Pass the target market's `countryCode` and `gl` to every `google_search` and `google_news` call:
 - US (default): `countryCode: "us"`, `gl: "us"`
