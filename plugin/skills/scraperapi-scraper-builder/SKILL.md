@@ -139,7 +139,7 @@ Supported endpoints and their required parameter (verify against [docs](https://
 |---|---|
 | `amazon/product`, `amazon/offers` | `asin` |
 | `amazon/search` | `query` |
-| `walmart/product`, `walmart/review` | `product_id` (`walmart/review` also needs `tld`, `country_code`) |
+| `walmart/product`, `walmart/review` | `product_id` |
 | `walmart/search` | `query` |
 | `walmart/category` | `category` |
 | `ebay/product` | `product_id` |

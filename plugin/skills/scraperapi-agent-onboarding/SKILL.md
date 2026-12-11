@@ -57,7 +57,7 @@ Pass the same parameters the real request will use, because they change the pric
 the target:
 
 ```bash
-curl "https://api.scraperapi.com/account/urlcost?api_key=YOUR_API_KEY&url=https%3A%2F%2Fexample.com%2F&render=true"
+curl "https://api.scraperapi.com/account/urlcost?api_key=YOUR_API_KEY&url=https%3A%2F%2Fhttpbin.org%2Fhtml&render=true"
 # {"credits":10}
 ```
 

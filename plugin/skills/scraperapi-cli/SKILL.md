@@ -122,9 +122,9 @@ There is no interactive confirmation step — `sapi scrape` runs the request imm
 ## `sapi cost <url>` — preview credit cost
 
 ```bash
-sapi cost https://example.com --json                      # {"credits":1}
-sapi cost https://example.com --render --premium --json   # {"credits":25}
-sapi cost https://example.com --render --json | jq .credits
+sapi cost https://httpbin.org/html --json                      # {"credits":1}
+sapi cost https://httpbin.org/html --render --premium --json   # {"credits":25}
+sapi cost https://httpbin.org/html --render --json | jq .credits
 ```
 
 Use `--json` (or pipe the output) and read `.credits`. Accepts the same parameter flags as `sapi scrape` except `--async` and `--timeout`. Useful as a pre-flight check before running an expensive batch — wire it into a script when you want to fail fast if a chosen flag combination is more expensive than expected.
