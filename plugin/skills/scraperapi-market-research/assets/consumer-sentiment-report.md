@@ -10,7 +10,7 @@
 
 | Source | URL | Content type | Date | Notable raw finding |
 |--------|-----|-------------|------|-------------------|
-| [G2 / Reddit / Capterra / etc.] | [url] | [review page / thread / listing] | [date] | [verbatim snippet or data point as returned] |
+| [review site / forum / marketplace] | [url] | [review page / thread / listing] | [date] | [verbatim snippet or data point as returned] |
 
 ---
 *Analysis below is Claude's interpretation of the above sources. Raw sources above can be visited directly to verify.*
@@ -20,13 +20,13 @@
 ## What the market consistently values
 [3–5 themes, each with representative verbatims and source links]
 
-> "[Direct quote]" — G2, [Month YYYY] ([url])
+> "[Direct quote]" — [review site], [Month YYYY] ([url])
 
 ## Where the market is underserved
 
 ### Reliability/Performance
 [Theme + frequency signal + verbatims, or "No significant pattern found"]
-> "[Direct quote]" — Reddit, [Month YYYY] ([url])
+> "[Direct quote]" — [forum], [Month YYYY] ([url])
 
 ### Pricing/Value
 [Theme + verbatims]
@@ -58,5 +58,5 @@
 ## Gap report
 | Gap | Why it wasn't filled | Suggested follow-up |
 |-----|---------------------|-------------------|
-| [e.g. Review data thin or old] | [e.g. G2 category has <20 reviews] | [e.g. Try scraping G2 sorted by most recent, or search `site:trustpilot.com [category]`] |
-| [e.g. Reddit threads not found] | [e.g. No relevant subreddit surfaced] | [e.g. Search `[category] site:news.ycombinator.com` for HN discussion] |
+| [e.g. Review data thin or old] | [e.g. Review page has <20 reviews] | [e.g. Fetch the review page sorted by most recent, or search `[category] user reviews [current year]`] |
+| [e.g. Forum threads not found] | [e.g. No relevant discussion surfaced] | [e.g. Search `[category] discussion OR forum` with a narrower category name] |

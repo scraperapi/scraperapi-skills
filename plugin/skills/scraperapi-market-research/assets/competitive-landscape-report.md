@@ -9,7 +9,7 @@
 
 | Source | URL | Type | Raw title / snippet |
 |--------|-----|------|-------------------|
-| [Google Search / Scrape / News] | [url] | [SERP result / homepage / news article] | [exact title and snippet as returned] |
+| [Google Search / page fetch / News] | [url] | [SERP result / homepage / news article] | [exact title and snippet as returned] |
 
 ---
 *Analysis below is Claude's interpretation of the above sources.*
@@ -59,6 +59,6 @@
 ## Gap report
 | Gap | Why it wasn't filled | Suggested follow-up |
 |-----|---------------------|-------------------|
-| [e.g. Player funding/stage unknown] | [e.g. No Crunchbase page found] | [e.g. Search `[player] funding site:techcrunch.com` or `[player] crunchbase`] |
-| [e.g. Customer perception unavailable] | [e.g. Player has few public reviews] | [e.g. Search `[player] review site:g2.com OR site:reddit.com`] |
+| [e.g. Player funding/stage unknown] | [e.g. No funding announcement found] | [e.g. Search `[player] funding announcement` or `[player] series A OR seed`] |
+| [e.g. Customer perception unavailable] | [e.g. Player has few public reviews] | [e.g. Search `[player] user reviews` or `[player] forum`] |
 | [e.g. White space hard to characterize] | [e.g. Consumer Sentiment not yet run] | [e.g. Run Consumer Sentiment Analysis first — gaps become clearer once you know what the market asks for] |

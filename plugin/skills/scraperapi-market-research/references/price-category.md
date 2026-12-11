@@ -19,7 +19,7 @@ For physical product categories, run in parallel:
 For SaaS/software categories, first identify the top players:
 - Call `google_search` with `query = "[category] pricing"` — find pricing pages for the top 4–6 players
 
-Then scrape their pricing pages in parallel (most pricing pages are static HTML, so start without `render`; 1 credit each):
+Then fetch their pricing pages in parallel (most pricing pages are static HTML and don't need `render`; 1 credit each):
 - Call `scrape` with `url = "[player-a]/pricing"`
 - Call `scrape` with `url = "[player-b]/pricing"`
 - Call `scrape` with `url = "[player-c]/pricing"`
