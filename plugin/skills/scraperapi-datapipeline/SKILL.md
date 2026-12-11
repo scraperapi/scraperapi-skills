@@ -1,14 +1,14 @@
 ---
 name: scraperapi-datapipeline
 description: >
-  Product-usage reference for ScraperAPI's DataPipeline — managed, scheduled scraping projects
-  that run automatically and deliver results to a webhook or dashboard download.
-  Consult when the user needs recurring scraping, has a large list of URLs/ASINs/queries to process,
-  or wants to avoid building and maintaining their own scraping infrastructure.
-  Use when user asks: "schedule recurring scraping with ScraperAPI", "ScraperAPI DataPipeline",
-  "how do I run a scraping project on a schedule", "scrape 10000 ASINs automatically",
-  "ScraperAPI managed scraping project", "set up a ScraperAPI pipeline",
-  "deliver scraping results to a webhook automatically". Covers project types, input methods,
+  Product-usage reference for ScraperAPI's DataPipeline — managed, scheduled data collection
+  projects that run automatically and deliver results to a webhook or dashboard download.
+  Consult when the user needs data on a schedule, has a large list of URLs/ASINs/queries to process,
+  or wants to avoid building and maintaining their own scheduling infrastructure.
+  Use when user asks: "fetch this data on a schedule with ScraperAPI", "ScraperAPI DataPipeline",
+  "how do I run a data collection project on a schedule", "look up 10000 ASINs automatically",
+  "ScraperAPI managed project", "set up a ScraperAPI pipeline",
+  "deliver results to a webhook automatically". Covers project types, input methods,
   scheduling, output delivery, the DataPipeline API, job management, and credit costs.
 
   Note: Transmits user-supplied queries, URLs, and content to ScraperAPI.
@@ -23,17 +23,17 @@ metadata:
 
 # ScraperAPI DataPipeline
 
-DataPipeline is a managed scraping product. You define a project (what to scrape, how often,
-where to send results), and ScraperAPI runs it on your schedule without you managing proxies,
-retries, or infrastructure.
+DataPipeline is a managed, scheduled data collection product. You define a project (what to
+fetch, how often, where to send results), and ScraperAPI runs it on your schedule without you
+managing scheduling, retries, or infrastructure.
 
 ## When NOT to use DataPipeline
 
-- **One-off scrapes of a known URL list** → use the [Async API](https://docs.scraperapi.com/asynchronous-api) — faster, no project setup.
-- **Exploring a site without known URLs** → use the [Crawler](https://docs.scraperapi.com/scraperapi-crawler-v2.0).
+- **One-off fetch of a known URL list** → use the [Async API](https://docs.scraperapi.com/asynchronous-api/overview) — faster, no project setup.
+- **Exploring a site without known URLs** → use the [Crawler](https://docs.scraperapi.com/scraperapi-crawler-v2.0/introduction).
 - **Need results in real-time within your code** → Async API is programmable; DataPipeline is scheduled.
 
-Use DataPipeline when: scraping runs on a schedule, the input list is large (up to 100,000 items
+Use DataPipeline when: the job runs on a schedule, the input list is large (up to 100,000 items
 per project), results should flow to a webhook automatically, or you want email notifications
 about job runs.
 
@@ -46,7 +46,7 @@ Auth:     ?api_key=YOUR_KEY  (query parameter on every request)
 
 ## Project Types
 
-Set `projectType` in the create request to choose what to scrape. If you omit it, the project
+Set `projectType` in the create request to choose what to collect. If you omit it, the project
 type is `urls`.
 
 | Type | Input |
@@ -93,7 +93,7 @@ resp = requests.post(
             "outputFormat": "csv"
         },
         "webhookOutput": {
-            "url": "https://yourapp.com/pipeline-results"
+            "url": "https://example.com/pipeline-results"
         },
         "notificationConfig": {
             "notifyOnSuccess": "never",
@@ -116,13 +116,13 @@ The smallest valid project is just an input list; everything else has a default:
 
 | Field | Description |
 |-------|-------------|
-| `projectInput` | What to scrape (see input methods below) |
+| `projectInput` | What to fetch (see input methods below) |
 | `projectType` | What kind of data (see table above); defaults to `urls` |
 | `name` | Human-readable project name |
 | `schedulingEnabled` | `true` / `false` |
 | `scrapingInterval` | How often to run (see scheduling below) |
 | `scheduledAt` | ISO 8601 timestamp of the next run, or `"now"` |
-| `apiParams` | Scraping parameters (see below) |
+| `apiParams` | Request parameters (see below) |
 | `webhookOutput` | Webhook delivery config |
 | `notificationConfig` | Email notification settings |
 
@@ -155,7 +155,7 @@ up to 500 items.
 {
   "projectInput": {
     "type": "webhook_input",
-    "url": "https://yourapp.com/input-items"
+    "url": "https://example.com/input-items"
   }
 }
 ```
@@ -167,7 +167,7 @@ no commas. Useful for dynamically generated lists (e.g., new ASINs added since t
 
 | `scrapingInterval` | Description |
 |-------------------|-------------|
-| (omitted) | Scrape once (the default) |
+| (omitted) | Run once (the default) |
 | `"hourly"` | Every hour |
 | `"daily"` | Once per day |
 | `"weekly"` | Once per week |
@@ -183,7 +183,7 @@ Set `"scheduledAt": "now"` to trigger a run immediately, on create or later via 
 ```json
 {
   "webhookOutput": {
-    "url": "https://yourapp.com/results"
+    "url": "https://example.com/results"
   }
 }
 ```
@@ -200,7 +200,7 @@ permanently.
 
 Output formats:
 - `urls` projects → HTML, wrapped in JSONL
-- Structured types (Amazon, Google, Walmart, eBay, Redfin) → JSON (default, wrapped in JSONL) or
+- Structured types (Amazon, Google, Walmart, eBay, Home Depot, Redfin, AI answer results) → JSON (default, wrapped in JSONL) or
   CSV. Choose with `"apiParams": {"outputFormat": "csv"}` or `"json"`.
 
 ## `apiParams`
@@ -210,8 +210,8 @@ The DataPipeline examples use these, written as shown:
 | Parameter | Purpose |
 |-----------|---------|
 | `outputFormat` | `"json"` or `"csv"`, structured project types only |
-| `render` | JavaScript rendering |
-| `premium` | Premium residential proxies |
+| `render` | For pages that build their content with JavaScript |
+| `premium` | Request pages from one of the premium geolocations |
 
 The docs point to the [Async API parameter list](https://docs.scraperapi.com/asynchronous-api/callbacks-and-api-params)
 for the rest, but don't confirm that every one works in a project. If you need another parameter,
@@ -282,8 +282,8 @@ Notifications are emails. Send both keys whenever you send `notificationConfig`:
 
 ## Credit Costs
 
-DataPipeline jobs cost the same as standard API requests: 1 credit per normal request, 5 for
-e-commerce sites (Amazon, Walmart, eBay), 25 for search engines (Google), and more with
+DataPipeline jobs cost the same as standard API requests: 1 credit per request on most sites, 5 for
+Amazon, Walmart and eBay, 10 for Home Depot, 25 for Google and the AI answer types, and more with
 `render` or `premium`. See the [DataPipeline credit costs](https://docs.scraperapi.com/data-pipeline/jobs-and-costs-management/credit-costs)
 page for the full table. A job's cost is the sum of its requests, so it depends on how many
 succeed; each job reports its total in `credits`.
@@ -299,7 +299,7 @@ succeed; each job reports its total in `credits`.
 
 ## Documentation
 
-- [DataPipeline overview](https://docs.scraperapi.com/data-pipeline)
+- [DataPipeline overview](https://docs.scraperapi.com/data-pipeline/what-is-datapipeline)
 - [Endpoints and parameters](https://docs.scraperapi.com/data-pipeline/datapipeline-endpoints/endpoints-and-parameters)
 - [How to use the API](https://docs.scraperapi.com/data-pipeline/datapipeline-endpoints/how-to-use)
 - [Dashboard — manage projects](https://dashboard.scraperapi.com/projects)
